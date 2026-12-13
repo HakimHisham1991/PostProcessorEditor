@@ -2,42 +2,106 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Configure Rotary Axis"
-        Height="420" Width="420"
+        Width="520" Height="600"
+        MinWidth="500" MinHeight="580"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="White">
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="OK" IsDefault="True" Click="Ok_Click" MinWidth="88"/>
-            <Button Content="Cancel" IsCancel="True" MinWidth="88"/>
-        </StackPanel>
-        <StackPanel>
-            <TextBlock x:Name="AxisTitle" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,12"/>
-            <TextBlock Text="Axis type" Margin="0,0,0,4"/>
-            <ComboBox x:Name="TypeBox" Margin="0,0,0,10"/>
-            <TextBlock Text="Leader" Margin="0,0,0,4"/>
-            <TextBox x:Name="LeaderBox" Margin="0,0,0,10"/>
-            <TextBlock Text="Plane" Margin="0,0,0,4"/>
-            <ComboBox x:Name="PlaneBox" Margin="0,0,0,10"/>
-            <TextBlock Text="Axis vector" Margin="0,0,0,4"/>
-            <UniformGrid Columns="3" Margin="0,0,0,10">
-                <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="I" Margin="0,0,0,4"/>
-                    <TextBox x:Name="VectorIBox"/>
+        Background="#F0F0F0">
+    <DockPanel>
+        <Grid DockPanel.Dock="Bottom" Background="#F0E6A8" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" BorderBrush="#D0C878" BorderThickness="0,1,1,0" Padding="10,8">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Content="Default" MinWidth="88" Margin="0,0,8,0" Click="Default_Click"/>
+                    <Button Content="Restore" MinWidth="88" Click="Restore_Click"/>
                 </StackPanel>
-                <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="J" Margin="0,0,0,4"/>
-                    <TextBox x:Name="VectorJBox"/>
+            </Border>
+            <Border Grid.Column="1" BorderBrush="#D0C878" BorderThickness="0,1,0,0" Padding="10,8">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Content="OK" IsDefault="True" MinWidth="88" Margin="0,0,8,0" Click="Ok_Click"/>
+                    <Button Content="Cancel" IsCancel="True" MinWidth="88"/>
                 </StackPanel>
-                <StackPanel>
-                    <TextBlock Text="K" Margin="0,0,0,4"/>
-                    <TextBox x:Name="VectorKBox"/>
-                </StackPanel>
-            </UniformGrid>
-            <TextBlock Text="Zero" Margin="0,0,0,4"/>
-            <TextBox x:Name="ZeroBox" Margin="0,0,0,10"/>
-            <TextBlock Text="Limit action" Margin="0,0,0,4"/>
-            <ComboBox x:Name="LimitBox"/>
-        </StackPanel>
+            </Border>
+        </Grid>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,16,16,8">
+            <StackPanel>
+                <UniformGrid Columns="2" Margin="0,0,0,14">
+                    <GroupBox Header="4th Axis" Margin="0,0,8,0" Padding="8">
+                        <StackPanel>
+                            <Border Background="#1F4E79" Padding="10,8" Margin="0,0,0,10">
+                                <TextBlock x:Name="Type4Text" Text="Head" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="Plane of Rotation" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="Plane4Box" Margin="0,0,0,10"/>
+                            <TextBlock Text="Word Leader" Margin="0,0,0,4"/>
+                            <TextBox x:Name="Leader4Box" Background="#DCEAF8"/>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox Header="5th Axis" Margin="8,0,0,0" Padding="8">
+                        <StackPanel>
+                            <Border Background="#1F4E79" Padding="10,8" Margin="0,0,0,10">
+                                <TextBlock x:Name="Type5Text" Text="Table" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="Plane of Rotation" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="Plane5Box" Margin="0,0,0,10"/>
+                            <TextBlock Text="Word Leader" Margin="0,0,0,4"/>
+                            <TextBox x:Name="Leader5Box" Background="#DCEAF8"/>
+                        </StackPanel>
+                    </GroupBox>
+                </UniformGrid>
+
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="120"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Max. Feed Rate (Deg/Min)" VerticalAlignment="Center" Margin="0,0,12,8"/>
+                    <TextBox x:Name="MaxDpmBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,8"/>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Pivot Distance" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBox x:Name="PivotBox" Grid.Row="1" Grid.Column="1"/>
+                </Grid>
+
+                <GroupBox Header="Axis Limit Violation Handling" Margin="0,8,0,12" Padding="10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <RadioButton x:Name="LimitWarning" Content="Warning" Margin="0,0,0,8" GroupName="LimitAction"/>
+                            <RadioButton x:Name="LimitRetract" Content="Retract / Re-Engage" Margin="0,0,0,8" GroupName="LimitAction"/>
+                            <RadioButton x:Name="LimitUser" Content="User Defined" GroupName="LimitAction"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Handler" VerticalAlignment="Bottom" MinWidth="88"
+                                Padding="10,4" Background="#DCEAF8" Click="Handler_Click"/>
+                    </Grid>
+                </GroupBox>
+
+                <GroupBox Header="Linearization Interpolation" Padding="10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <RadioButton x:Name="LinAngle" Content="Rotary Angle" Margin="0,0,24,0" GroupName="Linearization"/>
+                            <RadioButton x:Name="LinTool" Content="Tool Axis" GroupName="Linearization"/>
+                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="120"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Default Tolerance" VerticalAlignment="Center"/>
+                            <TextBox x:Name="LinTolBox" Grid.Column="1"/>
+                        </Grid>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

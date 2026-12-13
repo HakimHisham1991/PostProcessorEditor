@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>PostProcessorEditor</RootNamespace>
     <AssemblyName>PostProcessorEditor</AssemblyName>
-    <Version>1.1.7</Version>
-    <FileVersion>1.1.7.0</FileVersion>
-    <AssemblyVersion>1.1.7.0</AssemblyVersion>
+    <Version>1.2.0</Version>
+    <FileVersion>1.2.0.0</FileVersion>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>false</UseWindowsForms>
     <ApplicationIcon>..\ICON\PostProcessorEditor.ico</ApplicationIcon>
@@ -20,6 +20,12 @@
   <ItemGroup>
     <ProjectReference Include="..\PostProcessorEditor.Core\PostProcessorEditor.Core.csproj" />
     <Resource Include="..\ICON\PostProcessorEditor.ico" Link="PostProcessorEditor.ico" />
+    <Content Include="..\..\reference_app\POSTBUILD\images\mach_tool\*.gif"
+             Link="images\mach_tool\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true"
+             Condition="Exists('..\..\reference_app\POSTBUILD\images\mach_tool')" />
   </ItemGroup>
 
   <Target Name="RemovePublishSymbols" AfterTargets="Publish">

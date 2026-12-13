@@ -22,8 +22,22 @@ public static class Program
         Case("sequence group markers stay in place", SequenceGroupsStayInPlace);
         Case("shipped mill base round trip", () => FileRoundTrip(MillBase("mill_base")));
         Case("shipped sample round trip", () => FileRoundTrip(Sample("i630V_mill_L.pui")));
+        Case("machine display picks kinematic gif names", MachineDisplayCandidates);
         Console.WriteLine(failed == 0 ? "All tests passed." : failed + " failed.");
         return failed == 0 ? 0 : 1;
+    }
+
+    static void MachineDisplayCandidates()
+    {
+        var five = MachineDisplay.Candidates("5_axis_mill", "Head", "B", "Table", "C").ToList();
+        Expect(five[0] == "pb_m5x_HB_TC_v.gif", "5-axis vertical candidate " + five[0]);
+        Expect(five.Contains("pb_m5x_HB_TC_h.gif"), "5-axis horizontal fallback");
+
+        var four = MachineDisplay.Candidates("4_axis_mill", "Table", "A", "", "").ToList();
+        Expect(four[0] == "pb_m4x_TA_v.gif", "4-axis candidate " + four[0]);
+
+        var three = MachineDisplay.Candidates("3_axis_mill", "", "", "", "").ToList();
+        Expect(three[0] == "pb_m3x_v.gif", "3-axis candidate " + three[0]);
     }
 
     static void Case(string name, Action test)

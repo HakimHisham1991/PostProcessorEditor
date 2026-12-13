@@ -510,5 +510,7 @@ public partial class MainWindow : Window
         _pageTouched = true;
         _dirty = true;
         UpdateTitle();
+        if (KinPanel.Visibility == Visibility.Visible)
+            RefreshMachineDisplay();
     }
 }

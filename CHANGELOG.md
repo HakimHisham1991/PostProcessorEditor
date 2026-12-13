@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- Machine Tool pages use a 50:50 splitter with a persistent Display Machine diagram. The image is chosen from the Post Builder `mach_tool` set by kinematic type and axis leaders.
+
+## [1.1.9] - 2026-12-13
+
+### Changed
+- Configure Rotary Axis shows Head and Table as read-only. Axis mount type is fixed when the post is created.
+
+## [1.1.8] - 2026-12-13
+
+### Changed
+- Configure Rotary Axis matches the Post Builder dialog: both axes, feed and pivot, limit handling, linearization, and Default / Restore / OK / Cancel.
+
 ## [1.1.7] - 2026-12-13
 
 ### Changed
@@ -48,6 +63,9 @@
 - Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
 - New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
 
+[1.2.0]: https://github.com/compare/v1.1.9...v1.2.0
+[1.1.9]: https://github.com/compare/v1.1.8...v1.1.9
+[1.1.8]: https://github.com/compare/v1.1.7...v1.1.8
 [1.1.7]: https://github.com/compare/v1.1.6...v1.1.7
 [1.1.6]: https://github.com/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/compare/v1.1.4...v1.1.5

@@ -99,6 +99,74 @@ public partial class MainWindow
         KinFourthPanel.Visibility = Visibility.Collapsed;
         KinFifthPanel.Visibility = Visibility.Collapsed;
         EnsureKinDirectionLists();
+        RefreshMachineDisplay();
+    }
+
+    void RefreshMachineDisplay()
+    {
+        if (_post == null)
+        {
+            KinMachineImage.Source = null;
+            KinMachineMissing.Visibility = Visibility.Visible;
+            KinMachineCaption.Text = "";
+            return;
+        }
+
+        var kin = ReadKin();
+        var machineType = KinValue(kin, "$mom_kin_machine_type");
+        var type4 = KinValue(kin, "$mom_kin_4th_axis_type");
+        var lead4 = KinValue(kin, "$mom_kin_4th_axis_leader");
+        var type5 = KinValue(kin, "$mom_kin_5th_axis_type");
+        var lead5 = KinValue(kin, "$mom_kin_5th_axis_leader");
+        var min4 = KinValue(kin, "$mom_kin_4th_axis_min_limit");
+        var max4 = KinValue(kin, "$mom_kin_4th_axis_max_limit");
+        var min5 = KinValue(kin, "$mom_kin_5th_axis_min_limit");
+        var max5 = KinValue(kin, "$mom_kin_5th_axis_max_limit");
+        // Prefer live form values when those pages are open.
+        if (KinFourthPanel.Visibility == Visibility.Visible)
+        {
+            if (Kin4Min.Text.Trim().Length > 0) min4 = Kin4Min.Text.Trim();
+            if (Kin4Max.Text.Trim().Length > 0) max4 = Kin4Max.Text.Trim();
+        }
+
+        if (KinFifthPanel.Visibility == Visibility.Visible)
+        {
+            if (Kin5Min.Text.Trim().Length > 0) min5 = Kin5Min.Text.Trim();
+            if (Kin5Max.Text.Trim().Length > 0) max5 = Kin5Max.Text.Trim();
+        }
+
+        var path = MachineDisplay.ResolveImagePath(AppPaths.Directory, machineType, type4, lead4, type5, lead5);
+        if (path == null)
+        {
+            KinMachineImage.Source = null;
+            KinMachineMissing.Visibility = Visibility.Visible;
+            KinMachineCaption.Text = machineType;
+            return;
+        }
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(path, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            KinMachineImage.Source = bitmap;
+            KinMachineMissing.Visibility = Visibility.Collapsed;
+        }
+        catch
+        {
+            KinMachineImage.Source = null;
+            KinMachineMissing.Visibility = Visibility.Visible;
+        }
+
+        var parts = new List<string>();
+        if (lead4.Length > 0 || min4.Length > 0 || max4.Length > 0)
+            parts.Add((lead4.Length == 0 ? "4th" : lead4) + ": " + min4 + " .. " + max4);
+        if (HasFifthAxis() && (lead5.Length > 0 || min5.Length > 0 || max5.Length > 0))
+            parts.Add((lead5.Length == 0 ? "5th" : lead5) + ": " + min5 + " .. " + max5);
+        KinMachineCaption.Text = string.Join("   |   ", parts);
     }
 
     void CommitKinGeneral()
@@ -231,6 +299,7 @@ public partial class MainWindow
         }
 
         MarkDirty();
+        RefreshMachineDisplay();
     }
 
     void KinRestore_Click(object sender, RoutedEventArgs e)
@@ -242,41 +311,61 @@ public partial class MainWindow
         Status("Restored values from the open project.");
     }
 
-    void KinConfigure4_Click(object sender, RoutedEventArgs e) => ConfigureAxis(4);
+    void KinConfigure4_Click(object sender, RoutedEventArgs e) => ConfigureRotaryAxes();
 
-    void KinConfigure5_Click(object sender, RoutedEventArgs e) => ConfigureAxis(5);
+    void KinConfigure5_Click(object sender, RoutedEventArgs e) => ConfigureRotaryAxes();
 
-    void ConfigureAxis(int axis)
+    void ConfigureRotaryAxes()
     {
         if (_post == null)
             return;
-        var prefix = axis == 4 ? "$mom_kin_4th_axis_" : "$mom_kin_5th_axis_";
         var kin = ReadKin();
-        var dialog = new KinAxisConfigWindow(
-            axis,
-            KinValue(kin, prefix + "type"),
-            KinValue(kin, prefix + "leader"),
-            KinValue(kin, prefix + "plane"),
-            KinValue(kin, prefix + "vector(0)"),
-            KinValue(kin, prefix + "vector(1)"),
-            KinValue(kin, prefix + "vector(2)"),
-            KinValue(kin, prefix + "zero"),
-            KinValue(kin, prefix + "limit_action"))
-        { Owner = this };
+        var values = new KinAxisConfigWindow.Snapshot
+        {
+            Type4 = KinValue(kin, "$mom_kin_4th_axis_type"),
+            Plane4 = KinValue(kin, "$mom_kin_4th_axis_plane"),
+            Leader4 = KinValue(kin, "$mom_kin_4th_axis_leader"),
+            Type5 = KinValue(kin, "$mom_kin_5th_axis_type"),
+            Plane5 = KinValue(kin, "$mom_kin_5th_axis_plane"),
+            Leader5 = KinValue(kin, "$mom_kin_5th_axis_leader"),
+            MaxDpm = KinValue(kin, "$mom_kin_max_dpm"),
+            Pivot = FirstNonEmpty(KinValue(kin, "$mom_kin_pivot_gauge_offset"), KinValue(kin, "$mom_kin_pivot_guage_offset")),
+            LimitAction = KinValue(kin, "$mom_kin_4th_axis_limit_action"),
+            LinearizationMethod = SysFactor("mom_sys_linearization_method"),
+            LinearizationTol = KinValue(kin, "$mom_kin_linearization_tol")
+        };
+        if (values.LinearizationMethod == "1" || values.LinearizationMethod.Length == 0)
+            values.LinearizationMethod = "angle";
+        var dialog = new KinAxisConfigWindow(values) { Owner = this };
         if (dialog.ShowDialog() != true)
             return;
-        SetKin(kin, prefix + "type", dialog.AxisType);
-        SetKin(kin, prefix + "leader", dialog.Leader);
-        SetKin(kin, prefix + "plane", dialog.Plane);
-        SetKin(kin, prefix + "vector(0)", dialog.VectorI);
-        SetKin(kin, prefix + "vector(1)", dialog.VectorJ);
-        SetKin(kin, prefix + "vector(2)", dialog.VectorK);
-        SetKin(kin, prefix + "zero", dialog.Zero);
-        SetKin(kin, prefix + "limit_action", dialog.LimitAction);
+        var result = dialog.Result;
+        SetKin(kin, "$mom_kin_4th_axis_plane", result.Plane4);
+        SetKin(kin, "$mom_kin_4th_axis_leader", result.Leader4);
+        SetKin(kin, "$mom_kin_5th_axis_plane", result.Plane5);
+        SetKin(kin, "$mom_kin_5th_axis_leader", result.Leader5);
+        SetKin(kin, "$mom_kin_max_dpm", result.MaxDpm);
+        SetKin(kin, "$mom_kin_pivot_gauge_offset", result.Pivot);
+        SetKin(kin, "$mom_kin_4th_axis_limit_action", result.LimitAction);
+        SetKin(kin, "$mom_kin_5th_axis_limit_action", result.LimitAction);
+        SetKin(kin, "$mom_kin_linearization_tol", result.LinearizationTol);
         WriteKin(kin);
+        SetSysFactor("mom_sys_linearization_method", result.LinearizationMethod);
         CodeSync.SyncLinkedFiles(_post);
         MarkDirty();
-        Status("Updated " + (axis == 4 ? "fourth" : "fifth") + " axis configuration.");
+        RefreshMachineDisplay();
+        Status("Updated rotary axis configuration.");
+    }
+
+    static string FirstNonEmpty(params string[] values)
+    {
+        foreach (var value in values)
+        {
+            if (value.Trim().Length > 0)
+                return value.Trim();
+        }
+
+        return "";
     }
 
     void MarkEditedCombo(object sender, SelectionChangedEventArgs e)
