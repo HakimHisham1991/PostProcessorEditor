@@ -1,6 +1,6 @@
 namespace PostProcessorEditor;
 
-public static class PuiCodec
+public static partial class PuiCodec
 {
     public sealed class Pair
     {
@@ -379,26 +379,27 @@ public static class PuiCodec
         var rows = new List<SequenceLine>();
         foreach (var line in Lines(body))
         {
-            var match = SequencePattern.Match(line.Content.Trim());
-            if (!match.Success)
-            {
-                if (line.Content.Trim().Length > 0)
-                    rows.Add(new SequenceLine { OriginalLine = line.Content, Event = line.Content.Trim() });
-                continue;
-            }
-
-            rows.Add(new SequenceLine
-            {
-                Event = match.Groups[1].Value.Trim(),
-                Blocks = match.Groups[2].Value.Trim(),
-                Label = match.Groups[3].Value.Trim(),
-                Tail = match.Groups[4].Value,
-                OriginalLine = line.Content,
-                Parsed = true
-            });
+            if (ParseSequenceLine(line.Content) is { } row)
+                rows.Add(row);
+            else if (line.Content.Trim().Length > 0)
+                rows.Add(new SequenceLine { OriginalLine = line.Content, Event = line.Content.Trim() });
         }
 
         return rows;
+    }
+
+    static SequenceLine? ParseSequenceLine(string line)
+    {
+        var match = SequencePattern.Match(line.Trim());
+        return match.Success ? new SequenceLine
+        {
+            Event = match.Groups[1].Value.Trim(),
+            Blocks = match.Groups[2].Value.Trim(),
+            Label = match.Groups[3].Value.Trim(),
+            Tail = match.Groups[4].Value,
+            OriginalLine = line,
+            Parsed = true
+        } : null;
     }
 
     public static string WriteSequence(string body, IReadOnlyList<SequenceLine> rows, string newline)

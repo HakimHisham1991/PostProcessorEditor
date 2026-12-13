@@ -483,16 +483,16 @@ public partial class MainWindow
     string MachineFolderTitle()
     {
         var type = MachineType();
-        if (type.Contains("5_axis", StringComparison.OrdinalIgnoreCase))
-            return "5-Axis Mill";
-        if (type.Contains("4_axis", StringComparison.OrdinalIgnoreCase))
-            return "4-Axis Mill";
         if (type.Contains("lathe", StringComparison.OrdinalIgnoreCase))
-            return "Lathe";
+            return "Machine Tool - Lathe";
         if (type.Contains("wedm", StringComparison.OrdinalIgnoreCase))
-            return "Wire EDM";
+            return "Machine Tool - Wire EDM";
+        if (type.Contains("5_axis", StringComparison.OrdinalIgnoreCase))
+            return "Machine Tool - 5-Axis Mill";
+        if (type.Contains("4_axis", StringComparison.OrdinalIgnoreCase))
+            return "Machine Tool - 4-Axis Mill";
         if (type.Contains("3_axis", StringComparison.OrdinalIgnoreCase))
-            return "3-Axis Mill";
+            return "Machine Tool - 3-Axis Mill";
         return "Machine Tool";
     }
 }

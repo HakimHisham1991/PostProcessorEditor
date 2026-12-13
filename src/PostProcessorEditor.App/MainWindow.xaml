@@ -403,7 +403,7 @@
                     <TextBox x:Name="FilterBox" Grid.Row="0" Margin="0,0,0,8" TextChanged="FilterBox_TextChanged"/>
                     <DataGrid x:Name="Grid" Grid.Row="1" CellEditEnding="Grid_CellEditEnding"/>
                     <StackPanel x:Name="TableButtons" Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Add" Click="Add_Click"/>
+                        <Button x:Name="TableAddButton" Content="Add" Click="Add_Click"/>
                         <Button Content="Remove" Click="Remove_Click"/>
                         <Button Content="Up" Click="Up_Click"/>
                         <Button Content="Down" Click="Down_Click"/>

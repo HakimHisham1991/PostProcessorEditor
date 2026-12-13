@@ -63,10 +63,19 @@ public partial class MainWindow
                     ShowMaster();
                     break;
                 case "gcodes":
-                    ShowPairs("G codes", "G-code map from the project. Numeric codes that the handler emits are on Code numbers.", "GCODES");
+                    ShowProgramCodes("G-Codes", "GCODES");
                     break;
                 case "mcodes":
-                    ShowPairs("M codes", "M-code map from the project. Numeric codes that the handler emits are on Code numbers.", "MCODES");
+                    ShowProgramCodes("M-Codes", "MCODES");
+                    break;
+                case "word-summary":
+                    ShowWordSummary();
+                    break;
+                case "linked-post":
+                    ShowLinkedPost();
+                    break;
+                case "macro":
+                    ShowRaw("Macro", "Post Builder macro definitions stored in FUNCTION INFO. Edit the original records as text.", "FUNCTION INFO");
                     break;
                 case "numbers":
                     ShowNumbers();
@@ -76,6 +85,9 @@ public partial class MainWindow
                     break;
                 case "sequence":
                     ShowSequence();
+                    break;
+                case var sequenceId when TrySequencePage(sequenceId, out var group):
+                    ShowSequenceGroup(group);
                     break;
                 case "cycles":
                     ShowRaw("Cycles", "Cycle event text from CYCLE EVENT. It is saved with the project.", "CYCLE EVENT");
@@ -88,6 +100,9 @@ public partial class MainWindow
                     break;
                 case "procedures":
                     ShowProcedures();
+                    break;
+                case "custom-command":
+                    ShowProcedures(customOnly: true);
                     break;
                 case "ude":
                     ShowUde();
@@ -184,6 +199,9 @@ public partial class MainWindow
             case "sequence":
                 CommitSequence();
                 break;
+            case var sequenceId when TrySequencePage(sequenceId, out var group):
+                CommitSequenceGroup(group);
+                break;
             case "cycles":
                 CommitRaw("CYCLE EVENT");
                 break;
@@ -195,6 +213,12 @@ public partial class MainWindow
                 break;
             case "procedures":
                 CommitProcedures();
+                break;
+            case "custom-command":
+                FlushSplit();
+                break;
+            case "macro":
+                CommitRaw("FUNCTION INFO");
                 break;
             case "ude":
                 CommitUde();
@@ -404,7 +428,7 @@ public partial class MainWindow
 
     void ShowMaster()
     {
-        BeginTable("Word sequence", "Master word order. Each row is an address, its expression, two flags, and a label.");
+        BeginTable("Word Sequencing", "Master word order. Use Up and Down to move an address in the output order.");
         Columns(("Address", "A", false, false), ("Expression", "B", true, false), ("Flag", "C", false, false), ("Label", "D", false, false), ("Flag", "E", false, false));
         var section = _post!.Pui.Find("MASTER SEQUENCE");
         if (section == null)
@@ -519,7 +543,7 @@ public partial class MainWindow
 
     void ShowSequence()
     {
-        BeginTable("Program sequence", "Start, tool path, and end events. Blocks are the block-template names for that event.");
+        BeginTable("Program sequence (all events)", "The entire sequence, including events outside the standard groups. For inserting or moving events within a group, use its Program & Toolpath page.");
         Columns(("Event", "A", false, false), ("Blocks", "B", true, false), ("Label", "C", false, false), ("Tail", "D", false, false));
         var section = _post!.Pui.Find("SEQUENCE");
         if (section == null)
@@ -532,15 +556,7 @@ public partial class MainWindow
     void CommitSequence()
     {
         var section = _post!.Pui.Find("SEQUENCE") ?? _post.Pui.Add("SEQUENCE", "");
-        var rows = _rows.Where(row => row.A.Trim().Length > 0).Select(row => new PuiCodec.SequenceLine
-        {
-            Event = row.A.Trim(),
-            Blocks = row.B.Trim(),
-            Label = row.C.Trim(),
-            Tail = row.D,
-            Parsed = true
-        }).ToList();
-        ReplaceBody(section, PuiCodec.WriteSequence(section.Body, rows, _post.Pui.Newline));
+        ReplaceBody(section, PuiCodec.WriteSequence(section.Body, SequenceRows(), _post.Pui.Newline));
     }
 
     void ShowBlocks()
@@ -570,11 +586,17 @@ public partial class MainWindow
         }
     }
 
-    void ShowProcedures()
+    void ShowProcedures(bool customOnly = false)
     {
-        BeginSplit("Procedures", "MOM events and custom commands. The body is the Tcl inside the procedure braces.", "Procedure", true);
+        BeginSplit(customOnly ? "Custom Command" : "Procedures",
+            customOnly ? "Edit Post Builder custom commands (PB_CMD_ procedures)." :
+                "MOM events and custom commands. The body is the Tcl inside the procedure braces.",
+            customOnly ? "Command" : "Procedure", true);
         foreach (var proc in _post!.Tcl.Procs)
-            _splitRows.Add(new GridRow { A = proc.Name, B = proc.Arguments, Body = proc.Body, Source = proc });
+        {
+            if (!customOnly || proc.Name.StartsWith("PB_CMD_", StringComparison.Ordinal))
+                _splitRows.Add(new GridRow { A = proc.Name, B = proc.Arguments, Body = proc.Body, Source = proc });
+        }
         RefreshSplit(selectFirst: true);
     }
 
@@ -672,6 +694,11 @@ public partial class MainWindow
         PageTitle.Text = title;
         PageHint.Text = hint;
         TablePanel.Visibility = Visibility.Visible;
+        TableButtons.Visibility = Visibility.Visible;
+        TableAddButton.Visibility = Visibility.Visible;
+        Grid.ClearValue(Control.BackgroundProperty);
+        Grid.ClearValue(DataGrid.RowHeightProperty);
+        Grid.ClearValue(DataGrid.MinRowHeightProperty);
         FilterBox.Text = "";
     }
 
@@ -894,9 +921,13 @@ public partial class MainWindow
             var chunk = _post.Def.Blocks.Last();
             row = new GridRow { A = chunk.Name, Source = chunk };
         }
-        else if (_page == "procedures")
+        else if (_page is "procedures" or "custom-command")
         {
-            var proc = _post.Tcl.Add("PB_CMD_custom", " ", "");
+            var name = "PB_CMD_custom";
+            var suffix = 2;
+            while (_post.Tcl.Procs.Any(item => item.Name == name))
+                name = "PB_CMD_custom_" + suffix++;
+            var proc = _post.Tcl.Add(name, " ", "");
             row = new GridRow { A = proc.Name, B = proc.Arguments, Source = proc };
         }
         else if (_page == "ude")

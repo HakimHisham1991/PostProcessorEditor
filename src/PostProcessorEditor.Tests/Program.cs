@@ -20,6 +20,10 @@ public static class Program
         Case("mom catalog reads a csv row", CatalogReadsCsv);
         Case("empty word group is removed", EmptyWordGroup);
         Case("sequence group markers stay in place", SequenceGroupsStayInPlace);
+        Case("scoped program edits preserve adjacent groups", ScopedProgramEdits);
+        Case("legacy program rows appear in the appropriate groups", LegacyProgramGroups);
+        Case("new posts have all Post Builder sequence groups", NewPostProgramGroups);
+        Case("linked post list reads the controller head mappings", LinkedPostMappings);
         Case("shipped mill base round trip", () => FileRoundTrip(MillBase("mill_base")));
         Case("shipped sample round trip", () => FileRoundTrip(Sample("i630V_mill_L.pui")));
         Case("machine display picks kinematic gif names", MachineDisplayCandidates);
@@ -293,6 +297,76 @@ public static class Program
         var rows = MomCatalog.ReadCsv(csv);
         Expect(rows.Count == 1 && rows[0].Name == "mom_tool_number" && rows[0].Group == "Tool", "csv");
         Expect(MomCatalog.BuiltIns.Count > 10, "builtin");
+    }
+
+    static void ScopedProgramEdits()
+    {
+        const string prefix = "#Program Start Sequence Start\r\n{Start of Program} {header} {start}\r\n#Program Start Sequence End\r\n##Tool Path Start\r\n#Control Functions Start\r\n{Coolant On} {coolant} {coolant}\r\n#Control Functions End\r\n#Motions Start\r\n";
+        const string motion = "\t{Linear Move}    {linear}  {linear}  {UNCHANGEABLE_TAIL}  \r\n# A comment\r\n{Rapid Move} {rapid} {rapid}\r\n";
+        const string suffix = "#Motions End\r\n#Cycles Start\r\n{Drill} {drill} {drill} {CYCLE_EVENT}\r\n#Cycles End\r\n#Misc Start\r\n#Misc End\r\n##Tool Path End\r\n";
+        var body = prefix + motion + suffix;
+        var (rows, canInsert) = PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.Motion);
+        Expect(canInsert && rows.Select(row => row.Event).SequenceEqual(["Linear Move", "Rapid Move"]), "wrong Motion rows");
+        Expect(PuiCodec.WriteSequenceGroup(body, PuiCodec.SequenceGroup.Motion, rows, "\r\n") == body, "unchanged sequence was rewritten");
+        rows[0].Blocks = "linear PB_CMD_note";
+        rows.RemoveAt(1);
+        rows.Add(new PuiCodec.SequenceLine { Event = "Helix Move", Blocks = "helix", Label = "helix", Parsed = true });
+        rows.Add(new PuiCodec.SequenceLine { Event = "NURBS Move", Blocks = "nurbs", Label = "nurbs", Parsed = true });
+        var edited = PuiCodec.WriteSequenceGroup(body, PuiCodec.SequenceGroup.Motion, rows, "\r\n");
+        var expected = prefix + "\t{Linear Move}    {linear PB_CMD_note}  {linear}  {UNCHANGEABLE_TAIL}  \r\n"
+            + "# A comment\r\n{Helix Move} {helix} {helix}\r\n{NURBS Move} {nurbs} {nurbs}\r\n" + suffix;
+        Expect(edited == expected, "edit changed a neighbor, marker, comment, or original spacing");
+        var reversed = rows.AsEnumerable().Reverse().ToList();
+        var reordered = PuiCodec.WriteSequenceGroup(edited, PuiCodec.SequenceGroup.Motion, reversed, "\r\n");
+        Expect(PuiCodec.ReadSequenceGroup(reordered, PuiCodec.SequenceGroup.Motion).Rows.Select(row => row.Event)
+            .SequenceEqual(["NURBS Move", "Helix Move", "Linear Move"]), "reorder crossed a group boundary");
+        var empty = PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.Miscellaneous);
+        Expect(empty.CanInsert && empty.Rows.Count == 0, "empty marked group should allow new events");
+        var misc = PuiCodec.WriteSequenceGroup(body, PuiCodec.SequenceGroup.Miscellaneous, [rows[1]], "\r\n");
+        Expect(misc.Contains("#Misc Start\r\n{Helix Move} {helix} {helix}\r\n#Misc End", StringComparison.Ordinal), "empty group insertion");
+    }
+
+    static void LegacyProgramGroups()
+    {
+        var post = PostFactory.Create(PostFactory.Kind.Mill3, "legacy", "MM", "Generic", "");
+        var body = string.Concat(post.Pui.Find("SEQUENCE")!.Body.Split(post.Pui.Newline)
+            .Where(line => line.StartsWith('{')).Select(line => line + post.Pui.Newline));
+        var (motion, canInsert) = PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.Motion);
+        Expect(!canInsert && motion.Select(row => row.Event).SequenceEqual(["Linear Move", "Circular Move", "Rapid Move"]), "legacy Motion");
+        var start = PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.OperationStart);
+        Expect(start.Rows.Select(row => row.Event).SequenceEqual(["Start of Path", "Initial Move"]), "legacy operation start");
+        motion[1].Blocks = "PB_CMD_testing";
+        Expect(PuiCodec.WriteSequenceGroup(body, PuiCodec.SequenceGroup.Motion, motion, post.Pui.Newline)
+            == body.Replace("{Circular Move} {circular_move}", "{Circular Move} {PB_CMD_testing}", StringComparison.Ordinal), "legacy edit changed unrelated rows");
+    }
+
+    static void NewPostProgramGroups()
+    {
+        var post = PostFactory.Create(PostFactory.Kind.Mill3, "new", "MM", "Generic", "");
+        var project = PuiCodec.Parse(post.Pui.Compose());
+        var body = project.Find("SEQUENCE")!.Body;
+        foreach (var group in Enum.GetValues<PuiCodec.SequenceGroup>())
+            Expect(PuiCodec.ReadSequenceGroup(body, group).CanInsert, "new post group is missing: " + group);
+        Expect(PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.MachineControl).Rows.Any(row => row.Event == "Tool Change"), "tool change");
+        Expect(PuiCodec.ReadSequenceGroup(body, PuiCodec.SequenceGroup.OperationStart).Rows.Any(row => row.Event == "Initial Move"), "initial move");
+    }
+
+    static void LinkedPostMappings()
+    {
+        var doc = new PuiDocument();
+        var section = doc.Add("MOM SYS VARIABLES", """
+            {PB_Dummy} \
+                {"$is_linked_post" "1" ""} \
+                {"$linked_posts_list" "\{\{mill_left\} \{this_post\}\} \{\{turn left\} \{i630V_turn_L\}\}" ""}
+            """);
+        var info = LinkedPostInfo.Read(doc);
+        Expect(info.EnabledFlag == "1" && info.Entries.SequenceEqual([("mill_left", "this_post"), ("turn left", "i630V_turn_L")]),
+            "linked head mappings are not decoded");
+        section.Body = section.Body.Replace(@" \{\{turn left\} \{i630V_turn_L\}\}", " invalid tail", StringComparison.Ordinal);
+        info = LinkedPostInfo.Read(doc);
+        Expect(info.Entries.Count == 0 && info.UnparsedValue?.EndsWith("invalid tail", StringComparison.Ordinal) == true, "malformed list silently accepted");
+        var absent = LinkedPostInfo.Read(new PuiDocument());
+        Expect(absent.EnabledFlag == null && absent.Entries.Count == 0 && absent.UnparsedValue == null, "absent list");
     }
 
     static void FileRoundTrip(string? path)

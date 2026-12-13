@@ -1,3 +1,5 @@
+using SequenceGroup = PostProcessorEditor.PuiCodec.SequenceGroup;
+
 namespace PostProcessorEditor;
 
 public static class PostFactory
@@ -289,21 +291,21 @@ public static class PostFactory
         return "{Drill} \\" + newline + "{Drill Dwell} \\" + newline + "{Drill Deep} \\" + newline + "{Tap} \\" + newline + "{Bore}" + newline;
     }
 
-    static string Sequence(string newline)
-    {
-        return "{Start of Program} {PB_CMD_program_header} {$gPB(event,start_prog,name)}" + newline +
-               "{Start of Path} {} {$gPB(event,opr_start,start_path,name)}" + newline +
-               "{Tool Change} {tool_change} {$gPB(event,tool_change,name)}" + newline +
-               "{Initial Move} {rapid_move} {$gPB(event,opr_start,init_move,name)}" + newline +
-               "{Linear Move} {linear_move} {$gPB(event,motion,linear,name)}" + newline +
-               "{Circular Move} {circular_move} {$gPB(event,motion,circular,name)}" + newline +
-               "{Rapid Move} {rapid_move} {$gPB(event,motion,rapid,name)}" + newline +
-               "{Spindle RPM} {spindle_rpm} {$gPB(event,spindle_rpm,name)}" + newline +
-               "{Coolant On} {coolant_on} {$gPB(event,coolant_on,name)}" + newline +
-               "{Coolant Off} {coolant_off} {$gPB(event,coolant_off,name)}" + newline +
-               "{End of Path} {} {$gPB(event,opr_end,end_path,name)}" + newline +
-               "{End of Program} {end_of_program} {$gPB(event,end_prog,name)}" + newline;
-    }
+    static string Sequence(string newline) => PuiCodec.CreateGroupedSequence(
+    [
+        (SequenceGroup.ProgramStart, "{Start of Program} {PB_CMD_program_header} {$gPB(event,start_prog,name)}"),
+        (SequenceGroup.OperationStart, "{Start of Path} {} {$gPB(event,opr_start,start_path,name)}"),
+        (SequenceGroup.OperationStart, "{Initial Move} {rapid_move} {$gPB(event,opr_start,init_move,name)}"),
+        (SequenceGroup.MachineControl, "{Tool Change} {tool_change} {$gPB(event,tool_change,name)}"),
+        (SequenceGroup.MachineControl, "{Spindle RPM} {spindle_rpm} {$gPB(event,spindle_rpm,name)}"),
+        (SequenceGroup.MachineControl, "{Coolant On} {coolant_on} {$gPB(event,coolant_on,name)}"),
+        (SequenceGroup.MachineControl, "{Coolant Off} {coolant_off} {$gPB(event,coolant_off,name)}"),
+        (SequenceGroup.Motion, "{Linear Move} {linear_move} {$gPB(event,motion,linear,name)}"),
+        (SequenceGroup.Motion, "{Circular Move} {circular_move} {$gPB(event,motion,circular,name)}"),
+        (SequenceGroup.Motion, "{Rapid Move} {rapid_move} {$gPB(event,motion,rapid,name)}"),
+        (SequenceGroup.OperationEnd, "{End of Path} {} {$gPB(event,opr_end,end_path,name)}"),
+        (SequenceGroup.ProgramEnd, "{End of Program} {end_of_program} {$gPB(event,end_prog,name)}")
+    ], newline);
 
     static string MomSys(string newline)
     {

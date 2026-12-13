@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0] - 2026-12-14
+
+### Added
+- Program & Toolpath follows the Post Builder hierarchy. Program and Tool Path categories show their own events; changes stay within the selected sequence group.
+- Added Word Summary, a filtered Custom Command editor, a linked-post mapping view, and a Macro source editor.
+
+### Changed
+- Moved the G-Code, M-Code, and Word Sequencing pages to Program & Toolpath. Full event and procedure editors remain under Source.
+- New posts include Post Builder sequence group markers. Older ungrouped posts remain editable without rewriting their structure.
+
+## [1.2.2] - 2026-12-14
+
+### Changed
+- The navigation shows Machine Tool with the active post's machine type, followed by Program & Tool Path and NC Data Definition.
+
 ## [1.2.1] - 2026-12-14
 
 ### Changed
@@ -68,6 +83,8 @@
 - Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
 - New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
 
+[1.3.0]: https://github.com/compare/v1.2.2...v1.3.0
+[1.2.2]: https://github.com/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/compare/v1.1.9...v1.2.0
 [1.1.9]: https://github.com/compare/v1.1.8...v1.1.9

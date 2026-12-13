@@ -1,4 +1,4 @@
-Current version: 1.2.1
+Current version: 1.3.0
 
 # PostProcessorEditor
 
@@ -17,7 +17,8 @@ You can also drop a `.pui` file on the window, pass a `.pui` path on the command
 - Post Properties (description, machine details, controller, and history), listing switches, Machine Tool pages (General Parameters, Fourth Axis, Fifth Axis) with a persistent Display Machine diagram, and simulation variables
 - Formats, addresses, block templates, and the master word sequence
 - G-code and M-code maps, the `mom_sys_*` code numbers stored in the event handler, and MOM system word values
-- Program sequence, cycles, event execution, and the event interface
+- Program & Toolpath groups for program and operation start/end, machine control, motion, canned cycles, and miscellaneous events; word summary, word sequencing, custom commands, linked-post mappings, and macro records
+- Full program sequence, raw cycle events, event execution, and the event interface under Source
 - Tcl procedures, CDL user events, and the `.pb` dialog layout
 - The definition, event handler, and project files as text
 
