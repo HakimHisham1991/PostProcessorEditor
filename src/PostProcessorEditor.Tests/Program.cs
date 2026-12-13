@@ -23,6 +23,7 @@ public static class Program
         Case("empty word group is removed", EmptyWordGroup);
         Case("sequence group markers stay in place", SequenceGroupsStayInPlace);
         Case("scoped program edits preserve adjacent groups", ScopedProgramEdits);
+        Case("one block per line round-trips to the post sequence", SequenceBlockLines);
         Case("legacy program rows appear in the appropriate groups", LegacyProgramGroups);
         Case("new posts have all Post Builder sequence groups", NewPostProgramGroups);
         Case("linked post list reads the controller head mappings", LinkedPostMappings);
@@ -419,6 +420,28 @@ public static class Program
         motion[1].Blocks = "PB_CMD_testing";
         Expect(PuiCodec.WriteSequenceGroup(body, PuiCodec.SequenceGroup.Motion, motion, post.Pui.Newline)
             == body.Replace("{Circular Move} {circular_move}", "{Circular Move} {PB_CMD_testing}", StringComparison.Ordinal), "legacy edit changed unrelated rows");
+    }
+
+    static void SequenceBlockLines()
+    {
+        const string blocks = """PB_CMD_customize_output_mode   begin_program  "named block" escaped\ block begin_program""";
+        const string shown = "PB_CMD_customize_output_mode\nbegin_program\n\"named block\"\nescaped\\ block\nbegin_program";
+        var editorText = SequenceBlockList.ToEditorLines(blocks);
+        Expect(editorText == shown, "separate logical blocks without splitting quoted or escaped names");
+        Expect(SequenceBlockList.ToPostValue(editorText.ReplaceLineEndings("\r\n"), blocks) == blocks, "unchanged list lost its original separators");
+        Expect(SequenceBlockList.ToEditorLines("") == "" && SequenceBlockList.ToPostValue("\r\n\t") == "", "empty block list");
+
+        const string prefix = "#Operation Start Sequence Start\r\n{Start of Path}    {";
+        const string suffix = "}    {$gPB(event,opr_start,start_path,name)}\r\n#Operation Start Sequence End\r\n";
+        var content = prefix + blocks + suffix;
+        var group = PuiCodec.SequenceGroup.OperationStart;
+        var (rows, _) = PuiCodec.ReadSequenceGroup(content, group);
+        var row = rows.Single();
+        row.Blocks = SequenceBlockList.ToPostValue("  begin_program\r\n\r\nPB_CMD_added\tMOM_set_seq_on\r\n", row.Blocks);
+        var updated = PuiCodec.WriteSequenceGroup(content, group, rows, "\r\n");
+        Expect(updated == prefix + "begin_program PB_CMD_added MOM_set_seq_on" + suffix, "multiline editing must write one PUI event line");
+        Expect(SequenceBlockList.ToEditorLines(PuiCodec.ReadSequenceGroup(updated, group).Rows.Single().Blocks) ==
+            "begin_program\nPB_CMD_added\nMOM_set_seq_on", "reopening the edited post must recreate the list");
     }
 
     static void NewPostProgramGroups()

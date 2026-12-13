@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.3.2] - 2026-12-14
+
+### Changed
+- The Program & Toolpath sequence pages display and edit blocks and commands one per line. The post still stores each event as a single line.
+
 ## [1.3.1] - 2026-12-14
 
 ### Fixed
@@ -88,6 +93,7 @@
 - Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
 - New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
 
+[1.3.2]: https://github.com/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/compare/v1.2.1...v1.2.2

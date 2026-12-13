@@ -60,8 +60,8 @@ public partial class MainWindow
         var body = _post!.Pui.Find("SEQUENCE")?.Body ?? "";
         var (rows, canInsert) = PuiCodec.ReadSequenceGroup(body, group);
         var hint = canInsert
-            ? "Edit the event’s block templates and custom commands in execution order."
-            : "This post has no matching group markers. Edit existing blocks here, or open Program sequence (all events) under Source.";
+            ? "Blocks and commands are listed one per line, in execution order."
+            : "Edit existing blocks and commands one per line. Use Program sequence (all events) under Source to add events to this ungrouped post.";
         BeginTable(SequencePageTitle(group), hint);
         TableAddButton.Visibility = canInsert ? Visibility.Visible : Visibility.Collapsed;
         Columns(("Event", "A", false, !canInsert), ("Blocks and commands", "B", true, false),
@@ -71,15 +71,23 @@ public partial class MainWindow
         Grid.MinRowHeight = 30;
         Grid.Columns[0].Width = new DataGridLength(158);
         Grid.Columns[1].MinWidth = 240;
+        Grid.Columns[1].Width = DataGridLength.SizeToCells;
         Grid.Columns[2].Width = new DataGridLength(168);
         Grid.Columns[3].Width = new DataGridLength(80);
         var blockText = new Style(typeof(TextBlock));
         blockText.Setters.Add(new Setter(TextBlock.FontFamilyProperty, new FontFamily("Consolas")));
-        blockText.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+        blockText.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.NoWrap));
         blockText.Setters.Add(new Setter(TextBlock.MarginProperty, new Thickness(4)));
-        ((DataGridTextColumn)Grid.Columns[1]).ElementStyle = blockText;
+        var editor = new Style(typeof(TextBox), DataGridTextColumn.DefaultEditingElementStyle);
+        editor.Setters.Add(new Setter(Control.FontFamilyProperty, new FontFamily("Consolas")));
+        editor.Setters.Add(new Setter(TextBox.AcceptsReturnProperty, true));
+        editor.Setters.Add(new Setter(TextBox.TextWrappingProperty, TextWrapping.NoWrap));
+        editor.Setters.Add(new Setter(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto));
+        var blockColumn = (DataGridTextColumn)Grid.Columns[1];
+        blockColumn.ElementStyle = blockText;
+        blockColumn.EditingElementStyle = editor;
         foreach (var line in rows)
-            _rows.Add(new GridRow { A = line.Event, B = line.Blocks, C = line.Label, D = line.Tail, Source = line });
+            _rows.Add(new GridRow { A = line.Event, B = SequenceBlockList.ToEditorLines(line.Blocks), C = line.Label, D = line.Tail, Source = line });
         ApplyFilter();
     }
 
@@ -89,13 +97,13 @@ public partial class MainWindow
         var section = pui.Find("SEQUENCE");
         if (section == null)
             return;
-        ReplaceBody(section, PuiCodec.WriteSequenceGroup(section.Body, group, SequenceRows(), pui.Newline));
+        ReplaceBody(section, PuiCodec.WriteSequenceGroup(section.Body, group, SequenceRows(multilineBlocks: true), pui.Newline));
     }
 
-    List<PuiCodec.SequenceLine> SequenceRows() => _rows.Where(row => row.A.Trim().Length > 0).Select(row => new PuiCodec.SequenceLine
+    List<PuiCodec.SequenceLine> SequenceRows(bool multilineBlocks = false) => _rows.Where(row => row.A.Trim().Length > 0).Select(row => new PuiCodec.SequenceLine
     {
         Event = row.A.Trim(),
-        Blocks = row.B.Trim(),
+        Blocks = multilineBlocks ? SequenceBlockList.ToPostValue(row.B, (row.Source as PuiCodec.SequenceLine)?.Blocks) : row.B.Trim(),
         Label = row.C.Trim(),
         Tail = row.D,
         OriginalLine = (row.Source as PuiCodec.SequenceLine)?.OriginalLine ?? "",
