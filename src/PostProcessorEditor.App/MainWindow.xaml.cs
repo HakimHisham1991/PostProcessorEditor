@@ -34,7 +34,7 @@ public partial class MainWindow : Window
     {
         _suppressNav = true;
         Nav.Items.Clear();
-        Nav.Items.Add(Page("Information", "info"));
+        Nav.Items.Add(Page(PostPropertiesTitle, "info"));
         Nav.Items.Add(Page("Listing", "listing"));
         var machine = Folder(MachineFolderTitle());
         machine.Items.Add(Page("General Parameters", "kin-general"));

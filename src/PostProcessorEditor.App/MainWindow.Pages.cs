@@ -11,6 +11,7 @@ public partial class MainWindow
         _rows.Clear();
         _splitRows.Clear();
         InfoPanel.Visibility = Visibility.Collapsed;
+        PageHint.Visibility = Visibility.Visible;
         TablePanel.Visibility = Visibility.Collapsed;
         SplitPanel.Visibility = Visibility.Collapsed;
         RawText.Visibility = Visibility.Collapsed;
@@ -237,75 +238,6 @@ public partial class MainWindow
                 }, _post.Pui.Compose(), _post.Pui.Newline);
                 break;
         }
-    }
-
-    void ShowInfo()
-    {
-        PageTitle.Text = "Information";
-        PageHint.Text = _post!.Summary();
-        InfoPanel.Visibility = Visibility.Visible;
-        var info = _post.Pui.Find("POST INFORMATION");
-        var fields = info == null ? [] : PuiCodec.ReadInfo(info.Body);
-        InfoDescription.Text = Field(fields, "DESCRIPTION");
-        InfoController.Text = Field(fields, "CONTROLLER");
-        InfoControllerType.Text = Field(fields, "CONTROLLER TYPE");
-        InfoAxes.Text = Field(fields, "MACHINE AXIS");
-        InfoHistory.Text = Field(fields, "HISTORY");
-        InfoMachine.Text = _post.Def.Machine;
-        var handler = _post.Pui.Find("POST EVENT HANDLER");
-        var links = handler == null ? ("", "") : PuiCodec.ReadLinks(handler.Body);
-        InfoDef.Text = links.Item1;
-        InfoTcl.Text = links.Item2;
-    }
-
-    static string Field(List<PuiCodec.InfoField> fields, string title)
-    {
-        return fields.FirstOrDefault(item => item.Title.Equals(title, StringComparison.OrdinalIgnoreCase))?.Body ?? "";
-    }
-
-    void CommitInfo()
-    {
-        var post = _post!;
-        var info = post.Pui.Find("POST INFORMATION") ?? post.Pui.Add("POST INFORMATION", "");
-        var fields = PuiCodec.ReadInfo(info.Body);
-        var changed = new List<PuiCodec.InfoField>();
-        Track(changed, fields, "DESCRIPTION", InfoDescription.Text);
-        Track(changed, fields, "CONTROLLER", InfoController.Text);
-        Track(changed, fields, "CONTROLLER TYPE", InfoControllerType.Text);
-        Track(changed, fields, "MACHINE AXIS", InfoAxes.Text);
-        Track(changed, fields, "HISTORY", InfoHistory.Text);
-        if (changed.Count > 0)
-        {
-            info.Body = PuiCodec.WriteInfo(info.Body, changed, post.Pui.Newline);
-            info.BodyDirty = true;
-            MarkDirty();
-        }
-
-        var machine = InfoMachine.Text.Trim();
-        if (!string.Equals(post.Def.Machine, machine, StringComparison.Ordinal))
-        {
-            post.Def.Machine = machine;
-            MarkDirty();
-        }
-
-        var handler = post.Pui.Find("POST EVENT HANDLER") ?? post.Pui.Add("POST EVENT HANDLER", "");
-        var links = PuiCodec.ReadLinks(handler.Body);
-        var defFile = InfoDef.Text.Trim();
-        var tclFile = InfoTcl.Text.Trim();
-        if (!string.Equals(links.DefFile, defFile, StringComparison.Ordinal) || !string.Equals(links.TclFile, tclFile, StringComparison.Ordinal))
-        {
-            handler.Body = PuiCodec.WriteLinks(handler.Body, defFile, tclFile, post.Pui.Newline);
-            handler.BodyDirty = true;
-            MarkDirty();
-        }
-    }
-
-    static void Track(List<PuiCodec.InfoField> changed, List<PuiCodec.InfoField> fields, string title, string value)
-    {
-        var current = fields.FirstOrDefault(item => item.Title.Equals(title, StringComparison.OrdinalIgnoreCase));
-        if (TextFiles.Canon(current?.Body ?? "") == TextFiles.Canon(value))
-            return;
-        changed.Add(new PuiCodec.InfoField { Title = title, Body = value.TrimEnd('\r', '\n') });
     }
 
     void ShowListing()

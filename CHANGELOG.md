@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.1] - 2026-12-14
+
+### Changed
+- Renamed Information to Post Properties and matched the Post Builder layout: description, machine type, kinematics, output unit, controller and family, history, and Default / Restore. Existing raw metadata and file-link editors remain under Advanced properties.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
@@ -63,6 +68,7 @@
 - Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
 - New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
 
+[1.2.1]: https://github.com/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/compare/v1.1.9...v1.2.0
 [1.1.9]: https://github.com/compare/v1.1.8...v1.1.9
 [1.1.8]: https://github.com/compare/v1.1.7...v1.1.8

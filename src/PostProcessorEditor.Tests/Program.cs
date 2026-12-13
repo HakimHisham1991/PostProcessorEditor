@@ -23,6 +23,7 @@ public static class Program
         Case("shipped mill base round trip", () => FileRoundTrip(MillBase("mill_base")));
         Case("shipped sample round trip", () => FileRoundTrip(Sample("i630V_mill_L.pui")));
         Case("machine display picks kinematic gif names", MachineDisplayCandidates);
+        Case("post properties labels and defaults match machine configurations", PostPropertiesLabels);
         Console.WriteLine(failed == 0 ? "All tests passed." : failed + " failed.");
         return failed == 0 ? 0 : 1;
     }
@@ -38,6 +39,19 @@ public static class Program
 
         var three = MachineDisplay.Candidates("3_axis_mill", "", "", "", "").ToList();
         Expect(three[0] == "pb_m3x_v.gif", "3-axis candidate " + three[0]);
+    }
+
+    static void PostPropertiesLabels()
+    {
+        var mazak = PostProperties.Kinematics("5_axis_head_table");
+        Expect(mazak.Label == "5-Axis Head Table", "Mazak kinematics label");
+        Expect(mazak.DefaultDescription == "This is a 5-Axis Milling Machine With\nRotary Head and Table.", "Mazak default description");
+        Expect(PostProperties.MachineLabel(" mill ") == "Mill" && PostProperties.UnitLabel("MM") == "Metric", "Mazak machine and output unit");
+        Expect(PostProperties.Kinematics("  LATHE ").Label == "2-Axis", "legacy lathe kinematics");
+        Expect(PostProperties.Kinematics("3_axis_mill_turn").Label == "3-Axis Mill-Turn (XZC)", "legacy mill-turn kinematics");
+        Expect(PostProperties.MachineLabel("wedm") == "Wire EDM" && PostProperties.UnitLabel("in") == "Inch", "EDM machine and inch output");
+        Expect(PostProperties.Kinematics("custom_table") == ("custom_table", null), "custom kinematics should have no generated description");
+        Expect(PostProperties.Kinematics("") == ("", null) && PostProperties.UnitLabel("") == "", "missing values should stay unspecified");
     }
 
     static void Case(string name, Action test)

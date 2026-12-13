@@ -1,4 +1,4 @@
-Current version: 1.2.0
+Current version: 1.2.1
 
 # PostProcessorEditor
 
@@ -14,7 +14,7 @@ You can also drop a `.pui` file on the window, pass a `.pui` path on the command
 
 ## What you can edit
 
-- Post information, listing switches, Machine Tool pages (General Parameters, Fourth Axis, Fifth Axis) with a persistent Display Machine diagram, and simulation variables
+- Post Properties (description, machine details, controller, and history), listing switches, Machine Tool pages (General Parameters, Fourth Axis, Fifth Axis) with a persistent Display Machine diagram, and simulation variables
 - Formats, addresses, block templates, and the master word sequence
 - G-code and M-code maps, the `mom_sys_*` code numbers stored in the event handler, and MOM system word values
 - Program sequence, cycles, event execution, and the event interface

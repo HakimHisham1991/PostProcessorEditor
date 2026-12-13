@@ -50,34 +50,90 @@
             <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource App.Line}" BorderThickness="0,0,1,0">
                 <TreeView x:Name="Nav" SelectedItemChanged="Nav_SelectedItemChanged"/>
             </Border>
-            <DockPanel Grid.Column="1" Margin="16">
-                <TextBlock x:Name="PageTitle" DockPanel.Dock="Top" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBlock x:Name="PageHint" DockPanel.Dock="Top" Foreground="{StaticResource App.Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                <StackPanel x:Name="InfoPanel" DockPanel.Dock="Top" Visibility="Collapsed">
-                    <TextBlock Text="Description" Margin="0,0,0,4"/>
-                    <TextBox x:Name="InfoDescription" AcceptsReturn="True" Height="90" TextChanged="MarkEdited" VerticalScrollBarVisibility="Auto"/>
-                    <TextBlock Text="Controller" Margin="0,10,0,4"/>
-                    <TextBox x:Name="InfoController" TextChanged="MarkEdited"/>
-                    <TextBlock Text="Controller type" Margin="0,10,0,4"/>
-                    <TextBox x:Name="InfoControllerType" TextChanged="MarkEdited"/>
-                    <TextBlock Text="Machine axes" Margin="0,10,0,4"/>
-                    <TextBox x:Name="InfoAxes" TextChanged="MarkEdited"/>
-                    <TextBlock Text="MACHINE token in the definition (mill, lathe, wedm)" Margin="0,10,0,4"/>
-                    <TextBox x:Name="InfoMachine" TextChanged="MarkEdited"/>
-                    <UniformGrid Columns="2" Margin="0,10,0,0">
-                        <StackPanel Margin="0,0,8,0">
-                            <TextBlock Text="Definition file" Margin="0,0,0,4"/>
-                            <TextBox x:Name="InfoDef" TextChanged="MarkEdited"/>
+            <Grid Grid.Column="1" Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="PageTitle" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,4" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="PageHint" Grid.Row="1" Foreground="{StaticResource App.Muted}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                <DockPanel x:Name="InfoPanel" Grid.Row="2" Visibility="Collapsed" Background="#EEEEEE">
+                    <DockPanel.Resources>
+                        <Style x:Key="InfoLabel" TargetType="Label">
+                            <Setter Property="Padding" Value="0,0,10,0"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Style>
+                        <Style x:Key="InfoProperty" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Setter Property="Background" Value="#ADD8E6"/>
+                            <Setter Property="Padding" Value="4,2"/>
+                        </Style>
+                    </DockPanel.Resources>
+                    <Border DockPanel.Dock="Top" Height="22" Background="#9CCC9C"
+                            BorderBrush="#759675" BorderThickness="1"/>
+                    <Border DockPanel.Dock="Bottom" Background="#FFD500" Padding="12,10"
+                            BorderBrush="#B5A338" BorderThickness="1">
+                        <UniformGrid Columns="2">
+                            <Button x:Name="InfoDefaultButton" Content="Default" Width="100" Margin="0"
+                                    Background="#EAD98E" Click="InfoDefault_Click"
+                                    ToolTip="Use the standard description for this kinematic configuration."/>
+                            <Button Content="Restore" Width="100" Margin="0" Background="#EAD98E"
+                                    Click="InfoRestore_Click" ToolTip="Undo pending changes on this page."/>
+                        </UniformGrid>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  BorderBrush="{StaticResource App.Line}" BorderThickness="1,0">
+                        <StackPanel MaxWidth="580" Margin="16,20,16,12">
+                            <Label Content="Description" Target="{Binding ElementName=InfoDescription}" HorizontalAlignment="Center"
+                                   FontWeight="SemiBold" Padding="0,0,0,4"/>
+                            <TextBox x:Name="InfoDescription" Height="100" Background="#FFFFE3" AcceptsReturn="True"
+                                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="MarkEdited"/>
+                            <Grid Margin="0,24,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="155"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="Machine Type" Style="{StaticResource InfoLabel}" Target="{Binding ElementName=InfoMachineType}"/>
+                                <TextBox x:Name="InfoMachineType" Grid.Column="1" Style="{StaticResource InfoProperty}" IsReadOnly="True" Margin="0,0,0,6"/>
+                                <Label Content="Kinematics" Grid.Row="1" Style="{StaticResource InfoLabel}" Target="{Binding ElementName=InfoKinematics}"/>
+                                <TextBox x:Name="InfoKinematics" Grid.Row="1" Grid.Column="1" Style="{StaticResource InfoProperty}" IsReadOnly="True" Margin="0,0,0,6"/>
+                                <Label Content="Output Unit" Grid.Row="2" Style="{StaticResource InfoLabel}" Target="{Binding ElementName=InfoOutputUnit}"/>
+                                <TextBox x:Name="InfoOutputUnit" Grid.Row="2" Grid.Column="1" Style="{StaticResource InfoProperty}" IsReadOnly="True" Margin="0,0,0,6"/>
+                                <Label Content="Controller" Grid.Row="3" Style="{StaticResource InfoLabel}" Target="{Binding ElementName=InfoController}"/>
+                                <TextBox x:Name="InfoController" Grid.Row="3" Grid.Column="1" Style="{StaticResource InfoProperty}"
+                                         HorizontalScrollBarVisibility="Visible" Margin="0,0,0,6" TextChanged="MarkEdited"/>
+                                <Label Content="Controller Family" Grid.Row="4" Style="{StaticResource InfoLabel}" Target="{Binding ElementName=InfoControllerType}"/>
+                                <TextBox x:Name="InfoControllerType" Grid.Row="4" Grid.Column="1" Style="{StaticResource InfoProperty}" TextChanged="MarkEdited"/>
+                            </Grid>
+                            <Separator Margin="0,8,0,14"/>
+                            <Label Content="History" Target="{Binding ElementName=InfoHistory}" HorizontalAlignment="Center"
+                                   FontWeight="SemiBold" Padding="0,0,0,4"/>
+                            <TextBox x:Name="InfoHistory" Height="190" Background="#E5E5E5" FontFamily="Consolas" AcceptsReturn="True"
+                                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="MarkEdited"/>
+                            <Expander Header="Advanced properties" Margin="0,12,0,0">
+                                <StackPanel Margin="0,6,0,0">
+                                    <Label Content="MACHINE token in the definition" Target="{Binding ElementName=InfoMachine}"/>
+                                    <TextBox x:Name="InfoMachine" TextChanged="InfoMachine_TextChanged"/>
+                                    <Label Content="Machine axis metadata" Target="{Binding ElementName=InfoAxes}"/>
+                                    <TextBox x:Name="InfoAxes" TextChanged="MarkEdited"/>
+                                    <Label Content="Definition file" Target="{Binding ElementName=InfoDef}"/>
+                                    <TextBox x:Name="InfoDef" TextChanged="MarkEdited"/>
+                                    <Label Content="Event handler file" Target="{Binding ElementName=InfoTcl}"/>
+                                    <TextBox x:Name="InfoTcl" TextChanged="MarkEdited"/>
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
-                        <StackPanel>
-                            <TextBlock Text="Event handler file" Margin="0,0,0,4"/>
-                            <TextBox x:Name="InfoTcl" TextChanged="MarkEdited"/>
-                        </StackPanel>
-                    </UniformGrid>
-                    <TextBlock Text="History" Margin="0,10,0,4"/>
-                    <TextBox x:Name="InfoHistory" AcceptsReturn="True" Height="140" TextChanged="MarkEdited" VerticalScrollBarVisibility="Auto"/>
-                </StackPanel>
-                <Grid x:Name="KinPanel" Visibility="Collapsed">
+                    </ScrollViewer>
+                </DockPanel>
+                <Grid x:Name="KinPanel" Grid.Row="2" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="260"/>
                         <ColumnDefinition Width="6"/>
@@ -338,7 +394,7 @@
                         </GroupBox>
                     </DockPanel>
                 </Grid>
-                <Grid x:Name="TablePanel" Visibility="Collapsed">
+                <Grid x:Name="TablePanel" Grid.Row="2" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
@@ -353,7 +409,7 @@
                         <Button Content="Down" Click="Down_Click"/>
                     </StackPanel>
                 </Grid>
-                <Grid x:Name="SplitPanel" Visibility="Collapsed">
+                <Grid x:Name="SplitPanel" Grid.Row="2" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="280"/>
                         <ColumnDefinition Width="*"/>
@@ -381,9 +437,9 @@
                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="MarkEdited"/>
                     </DockPanel>
                 </Grid>
-                <TextBox x:Name="RawText" Visibility="Collapsed" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas"
+                <TextBox x:Name="RawText" Grid.Row="2" Visibility="Collapsed" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas"
                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" TextChanged="MarkEdited"/>
-            </DockPanel>
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>
