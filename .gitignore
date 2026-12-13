@@ -1,0 +1,7 @@
+bin/
+obj/
+release/
+publish/
+reference_app/
+.vs/
+POST_PROCESSOR_SAMPLES/

@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PostProcessorEditor.App/PostProcessorEditor.App.csproj" />
+    <Project Path="src/PostProcessorEditor.Core/PostProcessorEditor.Core.csproj" />
+    <Project Path="src/PostProcessorEditor.Tests/PostProcessorEditor.Tests.csproj" />
+  </Folder>
+</Solution>

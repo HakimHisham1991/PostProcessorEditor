@@ -1,0 +1,59 @@
+# Changelog
+
+## [1.1.7] - 2026-12-13
+
+### Changed
+- Machine Tool kinematics follow the Post Builder layout: General Parameters, Fourth Axis, and Fifth Axis, with Configure, Default, and Restore.
+
+## [1.1.6] - 2026-12-13
+
+### Fixed
+- Editing a kinematic value keeps the original indent and spacing on that `.tcl` and `.pui` line. Only the quoted value text changes.
+
+## [1.1.5] - 2026-12-13
+
+### Fixed
+- Kinematic and simulation sync only updates the first live quoted declaration in the `.tcl`. Later overrides, commented examples, and unrelated `mom_sys_*` lines are left alone.
+
+## [1.1.4] - 2026-12-13
+
+### Fixed
+- Saving kinematic, simulation, and literal MOM system values updates the matching quoted `set` lines in the `.tcl` event handler. Custom unquoted assignments and expression-based sets stay unchanged.
+
+## [1.1.3] - 2026-12-13
+
+### Added
+- File, Close File clears the open project from memory. That includes the `.pui`, `.def`, `.tcl`, `.cdl`, and dialog layout. Unsaved edits are offered for saving first.
+
+## [1.1.2] - 2026-12-13
+
+### Fixed
+- Saving the program sequence keeps each event in its group. Group markers such as operation start and operation end stay where Post Builder expects them.
+
+## [1.1.1] - 2026-12-13
+
+### Changed
+- About shows the app name, the assembly version, and the MIT license.
+
+## [1.1.0] - 2026-12-13
+
+### Changed
+- The executable icon is the CNC icon from `src/ICON/PostProcessorEditor.ico`, including the small size Explorer uses in details view.
+- Each save copies the post into the next folder beside it (`Name_backup001`, `Name_backup002`, and so on). The `.pui`, `.def`, `.tcl`, and `.cdl` files keep their names.
+
+## [1.0.0] - 2026-12-13
+
+### Added
+- Portable offline editor for NX-style post projects, including the definition, event handler, dialog layout, and user-event files.
+- Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
+- New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
+
+[1.1.7]: https://github.com/compare/v1.1.6...v1.1.7
+[1.1.6]: https://github.com/compare/v1.1.5...v1.1.6
+[1.1.5]: https://github.com/compare/v1.1.4...v1.1.5
+[1.1.4]: https://github.com/compare/v1.1.3...v1.1.4
+[1.1.3]: https://github.com/compare/v1.1.2...v1.1.3
+[1.1.2]: https://github.com/compare/v1.1.1...v1.1.2
+[1.1.1]: https://github.com/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/compare/v0.0.0...v1.0.0

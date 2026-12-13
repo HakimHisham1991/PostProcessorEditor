@@ -1,0 +1,337 @@
+﻿using System.Text.RegularExpressions;
+
+namespace PostProcessorEditor.Tests;
+
+public static class Program
+{
+    static int failed;
+
+    public static int Main()
+    {
+        Case("definition round trip", DefinitionRoundTrip);
+        Case("handler round trip", HandlerRoundTrip);
+        Case("project round trip", ProjectRoundTrip);
+        Case("edit address format block and procedure", EditStructures);
+        Case("code sync updates handler and word values", CodeSyncUpdates);
+        Case("kinematic edits update the event handler", KinematicSyncUpdatesTcl);
+        Case("new post saves and reloads", NewPostSaves);
+        Case("backup folders keep the original file names", BackupFoldersKeepNames);
+        Case("validator catches duplicate names", ValidatorCatchesDuplicates);
+        Case("mom catalog reads a csv row", CatalogReadsCsv);
+        Case("empty word group is removed", EmptyWordGroup);
+        Case("sequence group markers stay in place", SequenceGroupsStayInPlace);
+        Case("shipped mill base round trip", () => FileRoundTrip(MillBase("mill_base")));
+        Case("shipped sample round trip", () => FileRoundTrip(Sample("i630V_mill_L.pui")));
+        Console.WriteLine(failed == 0 ? "All tests passed." : failed + " failed.");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static void Case(string name, Action test)
+    {
+        try
+        {
+            test();
+            Console.WriteLine("PASS  " + name);
+        }
+        catch (Exception ex)
+        {
+            failed++;
+            Console.WriteLine("FAIL  " + name);
+            Console.WriteLine("      " + ex.Message);
+        }
+    }
+
+    static void DefinitionRoundTrip()
+    {
+        const string text = "MACHINE  mill\r\n\r\nFORMATTING\r\n{\r\n  WORD_SEPARATOR \" \"\r\n  FORMAT AbsCoord \"&__5.3_\"\r\n  ADDRESS X \r\n  {\r\n      FORMAT      AbsCoord\r\n      LEADER      \"X\"\r\n  }\r\n  BLOCK_TEMPLATE linear_move \r\n  {\r\n       X[$mom_pos(0)]\r\n  }\r\n}\r\n";
+        var doc = DefCodec.Parse(text);
+        Expect(doc.Compose() == text, "definition compose changed untouched text");
+        Expect(doc.Formats.Single().Picture == "&__5.3_", "picture");
+        Expect(doc.Addresses.Single().Field("LEADER") == "\"X\"", "leader");
+        Expect(doc.Blocks.Single().Name == "linear_move", "block");
+    }
+
+    static void HandlerRoundTrip()
+    {
+        const string text = "# header\r\n\r\nproc MOM_linear_move { } {\r\n  MOM_do_template linear_move\r\n}\r\n\r\nproc PB_CMD_note { } {\r\n  # comment with a brace }\r\n  set mom_sys_rapid_code                        \"0\"\r\n}\r\n";
+        var doc = TclCodec.Parse(text);
+        Expect(doc.Compose() == text, "handler compose changed untouched text");
+        Expect(doc.Procs.Count == 2, "proc count " + doc.Procs.Count);
+        Expect(doc.Procs[1].Body.Contains("brace }", StringComparison.Ordinal), "comment brace was consumed");
+    }
+
+    static void ProjectRoundTrip()
+    {
+        const string text = "## POSTBUILDER_VERSION=2012.0.1.0\r\n\r\n## POST EVENT HANDLER START\r\ndef_file  demo.def\r\ntcl_file  demo.tcl\r\n## POST EVENT HANDLER END\r\n\r\n## KINEMATIC VARIABLES START\r\n\"$mom_kin_machine_type\"            \"3_axis_mill\"\r\n## KINEMATIC VARIABLES END\r\n\r\n## MASTER SEQUENCE START\r\nX                 \"$mom_sys_blank_code\"  0  \"X Axis Position\"  0\r\n## MASTER SEQUENCE END\r\n";
+        var doc = PuiCodec.Parse(text);
+        Expect(doc.Compose() == text, "project compose changed untouched text");
+        Expect(doc.Version == "2012.0.1.0", "version");
+        var links = PuiCodec.ReadLinks(doc.Find("POST EVENT HANDLER")!.Body);
+        Expect(links.DefFile == "demo.def" && links.TclFile == "demo.tcl", "links");
+        Expect(PuiCodec.ReadPairs(doc.Find("KINEMATIC VARIABLES")!.Body)[0].Value == "3_axis_mill", "kinematic");
+        Expect(PuiCodec.ReadMaster(doc.Find("MASTER SEQUENCE")!.Body)[0].Address == "X", "master");
+    }
+
+    static void EditStructures()
+    {
+        var set = PostFactory.Create(PostFactory.Kind.Mill3, "demo", "MM", "Generic", "A mill.");
+        var format = set.Def.Formats.First();
+        format.Picture = "&__5.4_";
+        format.Dirty = true;
+        var address = set.Def.Addresses.First(item => item.Name == "X");
+        address.SetField("LEADER", "\"U\"");
+        var block = set.Def.Blocks.First(item => item.Name == "linear_move");
+        block.Body = "       X[$mom_pos(0)]\r\n";
+        block.Dirty = true;
+        var proc = set.Tcl.Procs.First(item => item.Name == "MOM_linear_move");
+        proc.SetBody(proc.Body.Replace("linear_move", "rapid_move", StringComparison.Ordinal));
+        var again = DefCodec.Parse(set.Def.Compose());
+        Expect(again.Formats.First().Picture == "&__5.4_", "format edit");
+        Expect(again.Addresses.First(item => item.Name == "X").Field("LEADER") == "\"U\"", "leader edit");
+        Expect(again.Blocks.First(item => item.Name == "linear_move").Body.Contains("mom_pos(0)", StringComparison.Ordinal), "block edit");
+        var tcl = TclCodec.Parse(set.Tcl.Compose());
+        Expect(tcl.Procs.First(item => item.Name == "MOM_linear_move").Body.Contains("rapid_move", StringComparison.Ordinal), "proc edit");
+    }
+
+    static void CodeSyncUpdates()
+    {
+        var set = PostFactory.Create(PostFactory.Kind.Mill3, "demo", "MM", "Generic", "A mill.");
+        Expect(CodeSync.Apply(set, "mom_sys_rapid_code", "00"), "sync");
+        Expect(set.Tcl.Compose().Contains("mom_sys_rapid_code                        \"00\"", StringComparison.Ordinal) || set.Tcl.Compose().Contains("\"00\"", StringComparison.Ordinal), "tcl code");
+        var mom = set.Pui.Find("MOM SYS VARIABLES")!.Body;
+        Expect(mom.Contains("\"00\"", StringComparison.Ordinal), "word value");
+        var rows = CodeSync.Read(set);
+        Expect(rows.Any(row => row.Variable == "mom_sys_rapid_code" && row.Value == "00"), "read back");
+    }
+
+    static void KinematicSyncUpdatesTcl()
+    {
+        var set = PostFactory.Create(PostFactory.Kind.Mill5HeadTable, "demo", "MM", "Generic", "A mill.");
+        var section = set.Pui.Find("KINEMATIC VARIABLES")!;
+        var pairs = PuiCodec.ReadPairs(section.Body);
+        var target = pairs.First(pair => pair.Key == "$mom_kin_4th_axis_min_limit");
+        target.Value = "-37";
+        target.Structural = true;
+        section.Body = PuiCodec.WritePairs(section.Body, pairs, set.Pui.Newline);
+        section.BodyDirty = true;
+        Expect(CodeSync.SyncLinkedFiles(set), "sync kin");
+        var tcl = set.Tcl.Compose();
+        Expect(Regex.IsMatch(tcl, @"set\s+mom_kin_4th_axis_min_limit\s+""-37"""), "quoted kin value");
+
+        var sample = Path.Combine(Directory.GetParent(RepoRoot())?.FullName ?? "", "POST_PROCESSOR_SAMPLES", "Mazak_Integrex_i630V_Upeca___ori", "Mazak_Integrex_i630V_Upeca.pui");
+        if (!File.Exists(sample))
+            return;
+        var root = Path.Combine(Path.GetTempPath(), "ppe-kin-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            foreach (var file in Directory.GetFiles(Path.GetDirectoryName(sample)!))
+                File.Copy(file, Path.Combine(root, Path.GetFileName(file)));
+            var path = Path.Combine(root, "Mazak_Integrex_i630V_Upeca.pui");
+            var loaded = PostRepository.Load(path);
+            var kin = loaded.Pui.Find("KINEMATIC VARIABLES")!;
+            var rows = PuiCodec.ReadPairs(kin.Body);
+            var limit = rows.First(pair => pair.Key == "$mom_kin_4th_axis_min_limit");
+            Expect(limit.Value == "-30", "sample start");
+            limit.Value = "-37";
+            limit.Structural = true;
+            kin.Body = PuiCodec.WritePairs(kin.Body, rows, loaded.Pui.Newline);
+            kin.BodyDirty = true;
+            var originalTcl = File.ReadAllText(Path.Combine(root, "Mazak_Integrex_i630V_Upeca.tcl"));
+            PostRepository.Save(loaded, "tester", "1.1.5");
+            var savedTcl = File.ReadAllText(Path.Combine(root, "Mazak_Integrex_i630V_Upeca.tcl"));
+            Expect(savedTcl.Contains("  set mom_kin_4th_axis_min_limit                \"-37\"", StringComparison.Ordinal), "sample quoted sync keeps indent");
+            Expect(Regex.IsMatch(savedTcl, @"set\s+mom_kin_4th_axis_min_limit\s+-30\.0"), "custom unquoted left alone");
+            Expect(savedTcl.Contains("set mom_kin_4th_axis_min_limit $mom_b_axis_limit_custom_min", StringComparison.Ordinal), "expression left alone");
+            Expect(savedTcl.Contains("set mom_kin_arc_output_mode \"LINEAR\"", StringComparison.Ordinal), "later arc override left alone");
+            Expect(savedTcl.Contains("# set mom_kin_4th_axis_leader                   \"A\"", StringComparison.Ordinal), "commented kin left alone");
+            Expect(savedTcl.Contains("set mom_sys_rewind_stop_code                  \"\\#\"", StringComparison.Ordinal), "escaped mom_sys left alone");
+            Expect(savedTcl.Contains("set mom_sys_leader(N) \":\"", StringComparison.Ordinal), "later mom_sys override left alone");
+            Expect(savedTcl.Contains("set mom_kin_machine_type \"5_axis_dual_table\"", StringComparison.Ordinal), "local machine type left alone");
+            Expect(CountDiffLines(originalTcl, savedTcl) == 1, "only the declaration line should change");
+            var savedPui = File.ReadAllText(path);
+            Expect(savedPui.Contains("\"$mom_kin_4th_axis_min_limit\"             \"-37\"", StringComparison.Ordinal), "pui spacing kept");
+            Expect(File.ReadAllText(Path.Combine(root, "Mazak_Integrex_i630V_Upeca.cdl")).Contains("DEFVAL \"-30.0\"", StringComparison.Ordinal), "cdl default left alone");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    static void NewPostSaves()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ppe-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var set = PostFactory.Create(PostFactory.Kind.Lathe, "lathe_demo", "IN", "Generic", "Lathe post.");
+            PostRepository.SaveAs(set, root, "lathe_demo", "tester", "1.0.0");
+            var loaded = PostRepository.Load(Path.Combine(root, "lathe_demo.pui"));
+            Expect(loaded.Def.Machine == "lathe", "machine");
+            Expect(loaded.Tcl.Procs.Any(proc => proc.Name == "MOM_linear_move"), "proc");
+            Expect(loaded.Pui.Find("POST INFORMATION")!.Body.Contains("PostProcessorEditor Version 1.0.0", StringComparison.Ordinal), "history");
+            Expect(File.Exists(Path.Combine(root, "lathe_demo.def")), "def file");
+            Expect(File.Exists(Path.Combine(root, "lathe_demo.tcl")), "tcl file");
+            Expect(File.Exists(Path.Combine(root, "lathe_demo.pb")), "pb file");
+            var issues = PostValidator.Check(loaded);
+            Expect(issues.Count == 0, string.Join("; ", issues));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    static void BackupFoldersKeepNames()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ppe-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var set = PostFactory.Create(PostFactory.Kind.Mill3, "Mazak_3Axis_V2", "MM", "Generic", "First.");
+            set.CdlFiles["Mazak_3Axis_V2.cdl"] = "# events\r\n";
+            PostRepository.SaveAs(set, root, "Mazak_3Axis_V2", "tester", "1.1.0");
+            Expect(!Directory.Exists(Path.Combine(root, "Mazak_3Axis_V2_backup001")), "first create has no earlier copy");
+            var original = File.ReadAllText(Path.Combine(root, "Mazak_3Axis_V2.def"));
+            set.Def.Machine = "lathe";
+            PostRepository.Save(set, "tester", "1.1.0");
+            var first = Path.Combine(root, "Mazak_3Axis_V2_backup001");
+            Expect(File.ReadAllText(Path.Combine(first, "Mazak_3Axis_V2.def")) == original, "first snapshot");
+            Expect(File.Exists(Path.Combine(first, "Mazak_3Axis_V2.pui")), "pui name");
+            Expect(File.Exists(Path.Combine(first, "Mazak_3Axis_V2.tcl")), "tcl name");
+            Expect(File.Exists(Path.Combine(first, "Mazak_3Axis_V2.cdl")), "cdl name");
+            Expect(!File.Exists(Path.Combine(root, "Mazak_3Axis_V2_org.def")), "def was not renamed");
+            set.Def.Machine = "wedm";
+            PostRepository.Save(set, "tester", "1.1.0");
+            var second = Path.Combine(root, "Mazak_3Axis_V2_backup002");
+            Expect(DefCodec.Parse(File.ReadAllText(Path.Combine(second, "Mazak_3Axis_V2.def"))).Machine == "lathe", "second snapshot");
+            Expect(DefCodec.Parse(File.ReadAllText(Path.Combine(root, "Mazak_3Axis_V2.def"))).Machine == "wedm", "latest save");
+            Directory.CreateDirectory(Path.Combine(root, "Mazak_3Axis_V2_backup004"));
+            set.Def.Machine = "mill";
+            PostRepository.Save(set, "tester", "1.1.0");
+            Expect(Directory.Exists(Path.Combine(root, "Mazak_3Axis_V2_backup005")), "number keeps increasing");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    static void ValidatorCatchesDuplicates()
+    {
+        var set = PostFactory.Create(PostFactory.Kind.Mill3, "demo", "MM", "Generic", "A mill.");
+        set.Def.AddFormat("AbsCoord", "%s");
+        var issues = PostValidator.Check(set);
+        Expect(issues.Any(issue => issue.Contains("Duplicate format", StringComparison.Ordinal)), "duplicate");
+    }
+
+    static void EmptyWordGroup()
+    {
+        const string body = "{Codes} \\\r\n      {\"$mom_sys_rapid_code\" \"0\" \"Rapid\"}\r\n";
+        var groups = PuiCodec.ReadMom(body);
+        Expect(groups.Count == 1 && groups[0].Rows.Count == 1, "read");
+        Expect(PuiCodec.WriteMom(groups, "\r\n") == body, "untouched group");
+        groups[0].Rows.Clear();
+        groups[0].Dirty = true;
+        Expect(PuiCodec.WriteMom(groups, "\r\n").Length == 0, "removed");
+        groups[0].Rows.Add(new PuiCodec.MomRow { Expression = "$mom_sys_rapid_code", Value = "1", Description = "Rapid" });
+        Expect(PuiCodec.WriteMom(groups, "\r\n").Contains("\"1\"", StringComparison.Ordinal), "rewritten");
+    }
+
+    static void SequenceGroupsStayInPlace()
+    {
+        const string body = "#Program Start Sequence Start\n{Start of Program}         {PB_CMD_header}  {$gPB(event,start_prog,name)}\n#Program Start Sequence End\n\n#Operation Start Sequence Start\n{Start of Path}            {comment_blk}  {$gPB(event,opr_start,start_path,name)}\n#Operation Start Sequence End\n\n#Operation End Sequence Start\n{End of Path}              {coolant_off}  {$gPB(event,opr_end,end_path,name)}\n#Operation End Sequence End\n";
+        var parsed = PuiCodec.ReadSequence(body).Where(row => row.Parsed).ToList();
+        Expect(PuiCodec.WriteSequence(body, parsed, "\n") == body, "saving an unchanged sequence moved the group markers");
+        parsed[0].Blocks = "PB_CMD_header PB_CMD_note";
+        var written = PuiCodec.WriteSequence(body, parsed, "\n");
+        Expect(written.Contains("#Program Start Sequence End\n\n#Operation Start Sequence Start\n{Start of Path}            {comment_blk}", StringComparison.Ordinal), "operation start group moved");
+        Expect(written.Contains("#Operation End Sequence Start\n{End of Path}              {coolant_off}", StringComparison.Ordinal), "operation end group moved");
+        Expect(written.Contains("{Start of Program} {PB_CMD_header PB_CMD_note} {$gPB(event,start_prog,name)}", StringComparison.Ordinal), "edited event");
+
+        var sample = Path.Combine(Directory.GetParent(RepoRoot())?.FullName ?? "", "POST_PROCESSOR_SAMPLES", "Mazak_3Axis_V2___ori", "Mazak_3Axis_V2.pui");
+        if (!File.Exists(sample))
+            return;
+        var section = PuiCodec.Parse(File.ReadAllText(sample)).Find("SEQUENCE");
+        Expect(section != null, "sample sequence");
+        var events = PuiCodec.ReadSequence(section!.Body).Where(row => row.Parsed).ToList();
+        Expect(PuiCodec.WriteSequence(section.Body, events, "\n") == section.Body, "Mazak sequence was rewritten");
+    }
+
+    static void CatalogReadsCsv()
+    {
+        const string csv = "Mom Variable,Class,Description,Possible Values,Data Type,Default\r\nmom_tool_number,Tool,Current tool,Any,Integer,0\r\n";
+        var rows = MomCatalog.ReadCsv(csv);
+        Expect(rows.Count == 1 && rows[0].Name == "mom_tool_number" && rows[0].Group == "Tool", "csv");
+        Expect(MomCatalog.BuiltIns.Count > 10, "builtin");
+    }
+
+    static void FileRoundTrip(string? path)
+    {
+        if (path == null || !File.Exists(path))
+        {
+            Console.WriteLine("      skip missing " + path);
+            return;
+        }
+
+        var set = PostRepository.Load(path);
+        Expect(set.Def.Compose() == TextFiles.Read(DefPath(set)).Text, "def changed: " + path);
+        Expect(set.Tcl.Compose() == TextFiles.Read(TclPath(set)).Text, "tcl changed: " + path + " procs " + set.Tcl.Procs.Count);
+        Expect(set.Pui.Compose() == TextFiles.Read(path).Text, "pui changed: " + path);
+        Expect(set.Def.Addresses.Any(), "addresses");
+        Expect(set.Tcl.Procs.Any(), "procs");
+    }
+
+    static string DefPath(PostSet set)
+    {
+        var links = PuiCodec.ReadLinks(set.Pui.Find("POST EVENT HANDLER")!.Body);
+        return PostRepository.Resolve(set.Directory, links.DefFile);
+    }
+
+    static string TclPath(PostSet set)
+    {
+        var links = PuiCodec.ReadLinks(set.Pui.Find("POST EVENT HANDLER")!.Body);
+        return PostRepository.Resolve(set.Directory, links.TclFile);
+    }
+
+    static string? MillBase(string name)
+    {
+        var path = Path.Combine(RepoRoot(), "reference_app", "POSTBUILD", "pblib", name + ".pui");
+        return File.Exists(path) ? path : null;
+    }
+
+    static string? Sample(string file)
+    {
+        var path = Path.Combine(RepoRoot(), "POST_PROCESSOR_SAMPLES", "Mazak_Integrex_i630V_Upeca_Turnmill", file);
+        return File.Exists(path) ? path : null;
+    }
+
+    static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "PostProcessorEditor.slnx")))
+                return dir.FullName;
+            dir = dir.Parent;
+        }
+
+        return Directory.GetCurrentDirectory();
+    }
+
+    static int CountDiffLines(string left, string right)
+    {
+        var a = left.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var b = right.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        if (a.Length != b.Length)
+            return Math.Abs(a.Length - b.Length) + a.Zip(b, (x, y) => x == y ? 0 : 1).Sum();
+        return a.Zip(b, (x, y) => x == y ? 0 : 1).Sum();
+    }
+
+    static void Expect(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}
