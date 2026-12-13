@@ -14,6 +14,8 @@ public static class Program
         Case("edit address format block and procedure", EditStructures);
         Case("code sync updates handler and word values", CodeSyncUpdates);
         Case("kinematic edits update the event handler", KinematicSyncUpdatesTcl);
+        Case("DMG custom rotary normal survives save and reload", DmgRotaryNormalRoundTrip);
+        Case("rotary normals update only their declarations", RotaryNormalDeclarations);
         Case("new post saves and reloads", NewPostSaves);
         Case("backup folders keep the original file names", BackupFoldersKeepNames);
         Case("validator catches duplicate names", ValidatorCatchesDuplicates);
@@ -213,6 +215,85 @@ public static class Program
         {
             Directory.Delete(root, true);
         }
+    }
+
+    static void DmgRotaryNormalRoundTrip()
+    {
+        var sample = Path.Combine(RepoRoot(), "POST_PROCESSOR_SAMPLES", "DMG_DMC80U_PDC", "DMG_DMC80U_PDC.pui");
+        if (!File.Exists(sample))
+            return;
+
+        var post = PostRepository.Load(sample);
+        var section = post.Pui.Find("KINEMATIC VARIABLES")!;
+        var pairs = PuiCodec.ReadPairs(section.Body);
+        var fourth = RotaryAxisPlane.Read(pairs, post.Tcl, 4);
+        var fifth = RotaryAxisPlane.Read(pairs, post.Tcl, 5);
+        Expect(fourth.IsOther && fourth.Normal == new RotaryAxisPlane.Vector("0", "0.70710678118654813", "0.70710678118654702"), "DMG fourth vector");
+        Expect(fifth.Plane == "XY" && fifth.Normal == new RotaryAxisPlane.Vector("0", "0", "1"), "DMG fifth vector");
+
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 4, fourth, fourth);
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 5, fifth, fifth);
+        Expect(PuiCodec.WritePairs(section.Body, pairs, post.Pui.Newline) == section.Body, "accepting unchanged planes rewrote the PUI");
+        var edited = fourth with { Normal = fourth.Normal with { J = "0.75" } };
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 4, fourth, edited);
+        section.Body = PuiCodec.WritePairs(section.Body, pairs, post.Pui.Newline);
+        section.BodyDirty = true;
+
+        var directory = Path.Combine(Path.GetTempPath(), "ppe-dmg-vector-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            PostRepository.SaveAs(post, directory, "DMG_DMC80U_PDC", "tester", "1.3.1");
+            var reloaded = PostRepository.Load(Path.Combine(directory, "DMG_DMC80U_PDC.pui"));
+            var savedPairs = PuiCodec.ReadPairs(reloaded.Pui.Find("KINEMATIC VARIABLES")!.Body);
+            Expect(RotaryAxisPlane.Read(savedPairs, reloaded.Tcl, 4) == edited, "reloaded fourth-axis normal");
+            Expect(RotaryAxisPlane.Read(savedPairs, reloaded.Tcl, 5) == fifth, "fourth-axis edit touched the fifth");
+            Expect(reloaded.Tcl.Compose().Contains("  set mom_kin_4th_axis_vector(1)                \"0.75\"", StringComparison.Ordinal), "Tcl vector or declaration spacing was not saved");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    static void RotaryNormalDeclarations()
+    {
+        var post = PostFactory.Create(PostFactory.Kind.Mill5HeadTable, "normal", "MM", "Generic", "");
+        var section = post.Pui.Find("KINEMATIC VARIABLES")!;
+        var pairs = PuiCodec.ReadPairs(section.Body);
+        var before = RotaryAxisPlane.Read(pairs, post.Tcl, 5);
+        Expect(before.Plane == "ZX" && before.Normal == new RotaryAxisPlane.Vector("0", "1", "0"), "seed from current principal plane");
+
+        var edited = new RotaryAxisPlane(RotaryAxisPlane.Other, new("0", "-2.50", "1e-1"));
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 5, before, edited);
+        section.Body = PuiCodec.WritePairs(section.Body, pairs, post.Pui.Newline);
+        CodeSync.SyncLinkedFiles(post);
+        var tcl = post.Tcl.Compose();
+        Expect(Regex.IsMatch(tcl, """
+            set mom_kin_5th_axis_plane\s+"Other"\r?\n[ \t]*set mom_kin_5th_axis_vector\(0\)\s+"0"\r?\n[ \t]*set mom_kin_5th_axis_vector\(1\)\s+"-2\.50"\r?\n[ \t]*set mom_kin_5th_axis_vector\(2\)\s+"1e-1"
+            """), "missing declarations were not inserted beside the plane");
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 5, edited, edited);
+        Expect(post.Tcl.Compose() == tcl, "retry duplicated a Tcl declaration");
+
+        post.Tcl.Add("PB_CMD_override", "", "  # set mom_kin_5th_axis_vector(0) \"9\"\r\n  set mom_kin_5th_axis_vector(1) \"10\"\r\n");
+        var preset = new RotaryAxisPlane("XY", edited.Normal);
+        RotaryAxisPlane.Apply(pairs, post.Tcl, 5, edited, preset);
+        section.Body = PuiCodec.WritePairs(section.Body, pairs, post.Pui.Newline);
+        CodeSync.SyncLinkedFiles(post);
+        Expect(RotaryAxisPlane.Read(pairs, post.Tcl, 5).Normal == new RotaryAxisPlane.Vector("0", "0", "1"), "standard plane should have its canonical normal");
+        Expect(post.Tcl.Compose().Contains("# set mom_kin_5th_axis_vector(0) \"9\"") &&
+            post.Tcl.Compose().Contains("set mom_kin_5th_axis_vector(1) \"10\""), "overrides or comments changed");
+
+        var tclOnly = TclCodec.Parse("""
+            set mom_kin_4th_axis_vector(0) "0"
+            set mom_kin_4th_axis_vector(1) "0.25"
+            set mom_kin_4th_axis_vector(2) "0.9"
+            """);
+        Expect(RotaryAxisPlane.Read([], tclOnly, 4) == new RotaryAxisPlane("Other", new("0", "0.25", "0.9")), "missing plane should recover an oblique Tcl vector");
+        Expect(!new RotaryAxisPlane.Vector("0", "0", "-0").IsValid, "zero vector");
+        Expect(!new RotaryAxisPlane.Vector("NaN", "1", "0").IsValid, "non-finite vector");
+        Expect(!new RotaryAxisPlane.Vector("", "1", "0").IsValid, "missing component");
+        Expect(edited.Normal.IsValid, "finite, non-unit oblique vector");
     }
 
     static void BackupFoldersKeepNames()

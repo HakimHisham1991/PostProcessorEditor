@@ -323,10 +323,10 @@ public partial class MainWindow
         var values = new KinAxisConfigWindow.Snapshot
         {
             Type4 = KinValue(kin, "$mom_kin_4th_axis_type"),
-            Plane4 = KinValue(kin, "$mom_kin_4th_axis_plane"),
+            Axis4 = RotaryAxisPlane.Read(kin, _post.Tcl, 4),
             Leader4 = KinValue(kin, "$mom_kin_4th_axis_leader"),
             Type5 = KinValue(kin, "$mom_kin_5th_axis_type"),
-            Plane5 = KinValue(kin, "$mom_kin_5th_axis_plane"),
+            Axis5 = RotaryAxisPlane.Read(kin, _post.Tcl, 5),
             Leader5 = KinValue(kin, "$mom_kin_5th_axis_leader"),
             MaxDpm = KinValue(kin, "$mom_kin_max_dpm"),
             Pivot = FirstNonEmpty(KinValue(kin, "$mom_kin_pivot_gauge_offset"), KinValue(kin, "$mom_kin_pivot_guage_offset")),
@@ -340,9 +340,9 @@ public partial class MainWindow
         if (dialog.ShowDialog() != true)
             return;
         var result = dialog.Result;
-        SetKin(kin, "$mom_kin_4th_axis_plane", result.Plane4);
+        RotaryAxisPlane.Apply(kin, _post.Tcl, 4, values.Axis4, result.Axis4);
         SetKin(kin, "$mom_kin_4th_axis_leader", result.Leader4);
-        SetKin(kin, "$mom_kin_5th_axis_plane", result.Plane5);
+        RotaryAxisPlane.Apply(kin, _post.Tcl, 5, values.Axis5, result.Axis5);
         SetKin(kin, "$mom_kin_5th_axis_leader", result.Leader5);
         SetKin(kin, "$mom_kin_max_dpm", result.MaxDpm);
         SetKin(kin, "$mom_kin_pivot_gauge_offset", result.Pivot);

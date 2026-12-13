@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.3.1] - 2026-12-14
+
+### Fixed
+- Configure Rotary Axis preserves the `Other` plane and shows each custom 4th- or 5th-axis I/J/K normal in its own section. Saving updates the axis declarations in the project and event handler without rounding the components.
+
 ## [1.3.0] - 2026-12-14
 
 ### Added
@@ -83,6 +88,7 @@
 - Editors for information, listing, kinematics, simulation, formats, addresses, blocks, word sequence, G and M codes, code numbers, word values, program sequence, cycles, events, procedures, and source text.
 - New mill, lathe, and wire EDM posts, new-from-template, save, save as, backups, validation, a MOM variable browser, and recent projects.
 
+[1.3.1]: https://github.com/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/compare/v1.2.0...v1.2.1

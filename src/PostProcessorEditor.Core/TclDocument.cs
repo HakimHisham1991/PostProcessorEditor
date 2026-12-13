@@ -126,6 +126,62 @@ public sealed class TclDocument
         return HasQuotedAssignment(Tail, variable);
     }
 
+    internal string? ReadFirstQuotedValue(string variable)
+    {
+        var match = AssignmentPattern(variable).Match(Compose());
+        return match.Success ? match.Groups[3].Value : null;
+    }
+
+    internal void InsertMissingQuotedDeclarations(
+        IEnumerable<(string Variable, string Value)> declarations, params string[] anchors)
+    {
+        var text = Compose();
+        var missing = declarations.Where(item =>
+            !Regex.IsMatch(text, @"(?m)^[ \t]*set[ \t]+(?:::)?"
+                + Regex.Escape(item.Variable) + @"(?=[ \t\r\n;]|$)")).ToList();
+        if (missing.Count == 0)
+            return;
+
+        foreach (var anchor in anchors)
+        {
+            var pattern = new Regex(@"(?m)^([ \t]*)set[ \t]+" + Regex.Escape(anchor) +
+                                    "[ \t]+\"[^\"\\r\\n]*\"[^\\r\\n]*(\\r?\\n|\\r|$)");
+            string? InsertAfter(string piece)
+            {
+                var match = pattern.Match(piece);
+                if (!match.Success)
+                    return null;
+                var ending = match.Groups[2].Value;
+                var newline = ending.Length == 0 ? Newline : ending;
+                var indent = match.Groups[1].Value;
+                var insert = new StringBuilder(ending.Length == 0 ? newline : "");
+                foreach (var (variable, value) in missing)
+                    insert.Append(indent).Append("set ").Append(variable.PadRight(42))
+                        .Append('"').Append(value).Append('"').Append(newline);
+                return piece.Insert(match.Index + match.Length, insert.ToString());
+            }
+
+            for (var i = 0; i < Math.Max(Gaps.Count, Procs.Count); i++)
+            {
+                if (i < Gaps.Count && InsertAfter(Gaps[i]) is { } gap)
+                {
+                    Gaps[i] = gap;
+                    return;
+                }
+                if (i < Procs.Count && InsertAfter(Procs[i].Text) is { } proc)
+                {
+                    Procs[i].Text = proc;
+                    return;
+                }
+            }
+            if (InsertAfter(Tail) is { } tail)
+            {
+                Tail = tail;
+                return;
+            }
+        }
+    }
+
     public static bool ReplaceQuotedAssignment(string text, string variable, string value, bool firstOnly, out string updated)
     {
         updated = text;

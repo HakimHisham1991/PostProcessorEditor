@@ -1,4 +1,4 @@
-Current version: 1.3.0
+Current version: 1.3.1
 
 # PostProcessorEditor
 
@@ -15,6 +15,7 @@ You can also drop a `.pui` file on the window, pass a `.pui` path on the command
 ## What you can edit
 
 - Post Properties (description, machine details, controller, and history), listing switches, Machine Tool pages (General Parameters, Fourth Axis, Fifth Axis) with a persistent Display Machine diagram, and simulation variables
+- In Configure Rotary Axis, select `Other` as the plane of rotation to edit that axis's I/J/K plane normal vector.
 - Formats, addresses, block templates, and the master word sequence
 - G-code and M-code maps, the `mom_sys_*` code numbers stored in the event handler, and MOM system word values
 - Program & Toolpath groups for program and operation start/end, machine control, motion, canned cycles, and miscellaneous events; word summary, word sequencing, custom commands, linked-post mappings, and macro records

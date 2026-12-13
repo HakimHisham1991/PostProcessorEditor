@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Configure Rotary Axis"
-        Width="520" Height="600"
+        Width="540" SizeToContent="Height"
         MinWidth="500" MinHeight="580"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
@@ -36,7 +36,7 @@
                                 <TextBlock x:Name="Type4Text" Text="Head" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                             </Border>
                             <TextBlock Text="Plane of Rotation" Margin="0,0,0,4"/>
-                            <ComboBox x:Name="Plane4Box" Margin="0,0,0,10"/>
+                            <ComboBox x:Name="Plane4Box" Margin="0,0,0,10" SelectionChanged="Plane_SelectionChanged"/>
                             <TextBlock Text="Word Leader" Margin="0,0,0,4"/>
                             <TextBox x:Name="Leader4Box" Background="#DCEAF8"/>
                         </StackPanel>
@@ -47,12 +47,80 @@
                                 <TextBlock x:Name="Type5Text" Text="Table" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                             </Border>
                             <TextBlock Text="Plane of Rotation" Margin="0,0,0,4"/>
-                            <ComboBox x:Name="Plane5Box" Margin="0,0,0,10"/>
+                            <ComboBox x:Name="Plane5Box" Margin="0,0,0,10" SelectionChanged="Plane_SelectionChanged"/>
                             <TextBlock Text="Word Leader" Margin="0,0,0,4"/>
                             <TextBox x:Name="Leader5Box" Background="#DCEAF8"/>
                         </StackPanel>
                     </GroupBox>
                 </UniformGrid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.Resources>
+                        <Style TargetType="Label">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Padding" Value="0,0,12,0"/>
+                        </Style>
+                        <Style x:Key="NormalInput" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Setter Property="Margin" Value="0,0,0,6"/>
+                            <Setter Property="FontFamily" Value="Consolas"/>
+                        </Style>
+                    </Grid.Resources>
+                    <GroupBox x:Name="Normal4Group" Header="4th Axis - Plane Normal Vector" Visibility="Collapsed" Margin="0,0,8,14" Padding="8">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="I" Target="{Binding ElementName=Normal4I}"/>
+                                <TextBox x:Name="Normal4I" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                                <Label Content="J" Grid.Row="1" Target="{Binding ElementName=Normal4J}"/>
+                                <TextBox x:Name="Normal4J" Grid.Row="1" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                                <Label Content="K" Grid.Row="2" Target="{Binding ElementName=Normal4K}"/>
+                                <TextBox x:Name="Normal4K" Grid.Row="2" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Content="Default" Padding="8,4" Click="Normal4Default_Click"/>
+                                <Button Content="Restore" Padding="8,4" Margin="0" Click="Normal4Restore_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+                    <GroupBox x:Name="Normal5Group" Header="5th Axis - Plane Normal Vector" Grid.Column="1" Visibility="Collapsed" Margin="8,0,0,14" Padding="8">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Label Content="I" Target="{Binding ElementName=Normal5I}"/>
+                                <TextBox x:Name="Normal5I" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                                <Label Content="J" Grid.Row="1" Target="{Binding ElementName=Normal5J}"/>
+                                <TextBox x:Name="Normal5J" Grid.Row="1" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                                <Label Content="K" Grid.Row="2" Target="{Binding ElementName=Normal5K}"/>
+                                <TextBox x:Name="Normal5K" Grid.Row="2" Grid.Column="1" Style="{StaticResource NormalInput}"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Content="Default" Padding="8,4" Click="Normal5Default_Click"/>
+                                <Button Content="Restore" Padding="8,4" Margin="0" Click="Normal5Restore_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </GroupBox>
+                </Grid>
+                <TextBlock x:Name="NormalError" Visibility="Collapsed" Foreground="#A32626" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
