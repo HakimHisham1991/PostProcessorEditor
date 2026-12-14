@@ -1,6 +1,5 @@
 bin/
 obj/
-release/
 publish/
 reference_app/
 .vs/
